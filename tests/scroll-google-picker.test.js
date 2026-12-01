@@ -29,7 +29,7 @@ test('v1.9.18 goToSignin does not autofocus email / Google button', () => {
 
 test('v1.9.18 overscroll pull-to-refresh disabled; version bumped', () => {
   assert.match(read('styles.css'), /overscroll-behavior-y:\s*none/);
-  assert.match(read('sw.js'), /CACHE_VERSION = 'v171'/);
-  assert.match(read('package.json'), /"version": "1\.9\.51"/);
-  assert.match(read('index.html'), /data-no-i18n>1\.9\.51</);
+  assert.match(read('sw.js'), /CACHE_VERSION = 'v172'/);
+  assert.match(read('package.json'), /"version": "1\.9\.52"/);
+  assert.match(read('index.html'), /data-no-i18n>1\.9\.52</);
 });
