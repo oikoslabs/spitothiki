@@ -1010,6 +1010,7 @@ const EN = {
   'Κανονικά': 'Normal',
   'Μεγάλα': 'Large',
   'Πολύ μεγάλα': 'Extra large',
+  'Καθαρό μαύρο (AMOLED)': 'True black (AMOLED)', 'Εντελώς μαύρο φόντο στο σκούρο θέμα': 'Pure black background in dark mode',
   'Υψηλή αντίθεση (πιο έντονα γράμματα και περιγράμματα)': 'High contrast (stronger text and borders)',
   'Θέμα, μέγεθος γραμμάτων και αντίθεση. Ισχύουν σε όλη την εφαρμογή, σε αυτή τη συσκευή.': 'Theme, text size and contrast. They apply to the whole app on this device.',
   'Το μέγεθος γραμμάτων άλλαξε.': 'Text size changed.',

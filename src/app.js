@@ -38,7 +38,8 @@ import { NOTICE_KEY as CAL_NOTICE_KEY, PERSON_ALL, RECUR_OPTIONS, buildIcs, cale
 import { createReceiptPdf, periodBoundsForMonth } from './receipt-pdf.js';
 import { GUIDE_SECTIONS, guideHeading, searchGuide, sectionForView } from './guide.js';
 import { PRODUCT_TYPE_DEFAULT_EMOJI, PRODUCT_TYPE_EMOJIS, allProductTypes, createProductType, customProductTypes, deleteProductType, effectiveType, isCustomTypeId, isProductType, mergeTypeRows, setProductTypes, suggestTypeEmoji, typeEmoji, typeLabel, typeName, upsertProductType, validType } from './product-types.js';
-import { BAR_KEY, BAR_MAX, BAR_OPTIONS, DEFAULT_BAR, barOption, moveBar, parseBar, toggleBar } from './bar.js';
+import { BAR_KEY, BAR_MAX, BAR_OPTIONS, DEFAULT_BAR, barActive, barOption, moveBar, parseBar, toggleBar } from './bar.js';
+import { iconSvg } from './icons.js';
 import { CHORE_SUGGESTIONS, choreDates, choreMembers, choreStatus, choreNotice, choresDueToday, choresSummary, createChore, historyCounts, lastDone, markDone, nextDue, sortChores, undoDone } from './chores.js';
 import { decryptBackup, decryptWithKey, deriveDeviceKey, encryptBackup, encryptWithKey, readBackup } from './backup-crypto.js';
 import { DRIVE_AUTO_KEY, DRIVE_ENABLED_KEY, DRIVE_HASH_KEY, DRIVE_LAST_KEY, autoBackupDue, createDriveClient, stateHash } from './gdrive.js';
@@ -55,7 +56,7 @@ import { TRANSPORT_ICONS, TRANSPORT_TYPES, applyTransportRecurring, classifyRece
 import { EXTRA_DEFAULT_EMOJI, EXTRA_SUGGESTIONS, LEGACY_EXTRA_CATEGORIES, createExtra, createExtraCategory, deleteExtraCategory, extraCategories, findExtraCategory, suggestEmoji, extrasMonth, extrasSummary, lastUnitPrice, quickExtra, setExtraQty, unitPrice } from './extras.js';
 import { getLang, locale, setLang, t, translateDom, untranslatedGreek } from './i18n.js';
 import { daysUntil, escapeHtml, expiryLabel, formatDate, localDateKey, readKey, writeKey } from './format.js';
-import { THEME_KEY, applyTheme, currentTheme } from './theme.js';
+import { THEME_KEY, applyTheme, currentTheme, setTrueBlack, trueBlack } from './theme.js';
 import { initSource, sourceSignup, reportScan, applyOwnerTestStatus } from './source.js';
 import { isOwnerEmail } from './owner.js';
 import { TESTER_KEY, TWA_SESSION_KEY, isAndroid, isPlayApp, showTesterCard, TESTER_GROUP_URL, TESTER_PLAY_URL } from './tester-card.js';
@@ -228,6 +229,15 @@ function pendingLabel(count) {
 }
 
 const SECTION_LABELS = { overview: 'Σπιτοθήκη', pantry: 'Το απόθεμά μου', shopping: 'Λίστα αγορών', cart: 'Καλάθι στο κατάστημα', cook: 'Μαγείρεμα & γεύματα', bills: 'Λογαριασμοί', transport: 'Μετακινήσεις', extras: 'Μικροέξοδα', chores: 'Δουλειές σπιτιού', calendar: 'Ημερολόγιο', insights: 'Σύνολο εξόδων', receipts: 'Αποδείξεις', settings: 'Ρυθμίσεις', guide: 'Οδηγός' };
+// Bottom bar: soft pill on the entry that matches the open screen (or the open menu / «Κινήσεις» sheet).
+function updateQuickBarActive() {
+  const bar = document.querySelector('.quick-bar'); if (!bar) return;
+  const sheet = document.querySelector('#menu-sheet')?.open ? 'menu' : document.querySelector('#quick-sheet')?.open ? 'quick' : '';
+  const itemId = (el) => (el.dataset.view ? `view:${el.dataset.view}` : el.dataset.quick || (el.classList.contains('quick-bar-menu') ? 'menu' : ''));
+  const items = [...bar.querySelectorAll('.quick-bar-item')];
+  const active = new Set(barActive(items.map(itemId).filter((id) => id && id !== 'menu'), activeView, sheet));
+  for (const el of items) { const on = active.has(itemId(el)); el.classList.toggle('is-active', on); if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
+}
 function setActiveNavigation() {
   document.body.dataset.screen = activeView;
   const current = document.querySelector('#current-section');
@@ -240,6 +250,7 @@ function setActiveNavigation() {
       else button.removeAttribute('aria-current');
     }
   });
+  updateQuickBarActive();
 }
 
 // Collapsible panels (<details class="collapsible" id>) stay open across re-renders once the user opens them.
@@ -269,7 +280,7 @@ const QUICK_ACTIONS = [
   { id: 'cook', icon: '🍳', label: 'Τι να μαγειρέψω;', hint: 'Ιδέες με ό,τι λήγει πρώτο' },
   { id: 'calendar', icon: '📅', label: 'Ημερολόγιο', hint: 'Λήξεις, λογαριασμοί και γεγονότα' }
 ];
-const renderQuickActions = (ids) => QUICK_ACTIONS.filter((a) => !ids || ids.includes(a.id)).map((a) => `<button class="quick-action" type="button" data-action="quick" data-quick="${a.id}"><span class="quick-action-icon" aria-hidden="true">${a.icon}</span><span><strong>${escapeHtml(t(a.label))}</strong><small>${escapeHtml(t(a.hint))}</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
+const renderQuickActions = (ids) => QUICK_ACTIONS.filter((a) => !ids || ids.includes(a.id)).map((a) => `<button class="quick-action" type="button" data-action="quick" data-quick="${a.id}"><span class="quick-action-icon" aria-hidden="true">${iconSvg(a.icon, 22)}</span><span><strong>${escapeHtml(t(a.label))}</strong><small>${escapeHtml(t(a.hint))}</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
 // v1.6.2: user-chosen bottom bar (device-local).
 const barIds = () => { try { return parseBar(localStorage.getItem(BAR_KEY)); } catch { return [...DEFAULT_BAR]; } };
 function saveBar(ids) { try { if (JSON.stringify(ids) === JSON.stringify(DEFAULT_BAR)) localStorage.removeItem(BAR_KEY); else localStorage.setItem(BAR_KEY, JSON.stringify(ids)); } catch {} renderQuickBar(); }
@@ -280,9 +291,10 @@ function renderQuickBar() {
   // v1.6.5: labels are written in Greek (the source language) and translated by translateDom, like the rest of the static UI.
   // Writing t(label) here froze the bar in the language it was first drawn in (e.g. English browser → English bar after choosing Ελληνικά).
   bar.innerHTML = ids.map((id) => { const o = barOption(id); const attrs = id.startsWith('view:') ? `data-view="${id.slice(5)}"` : `data-action="quick" data-quick="${id}"${id === 'all' ? ' aria-haspopup="dialog"' : ''}`;
-    return `<button class="quick-bar-item${id === 'all' ? ' quick-bar-more' : ''}" type="button" ${attrs}><span class="nav-icon" aria-hidden="true">${o.icon}</span><span>${escapeHtml(o.label)}</span></button>`; }).join('')
-    + '<button class="quick-bar-item quick-bar-menu" type="button" data-action="open-menu" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">☰</span><span>Μενού</span></button>';
+    return `<button class="quick-bar-item${id === 'all' ? ' quick-bar-more' : ''}" type="button" ${attrs}><span class="nav-icon" aria-hidden="true">${iconSvg(o.icon)}</span><span>${escapeHtml(o.label)}</span></button>`; }).join('')
+    + '<button class="quick-bar-item quick-bar-menu" type="button" data-action="open-menu" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">' + iconSvg('☰') + '</span><span>Μενού</span></button>';
   translateDom(bar);
+  updateQuickBarActive();
 }
 function renderBarCard() {
   const ids = barIds(); const rest = BAR_OPTIONS.filter((o) => !ids.includes(o.id)); const full = ids.length >= BAR_MAX;
@@ -714,13 +726,13 @@ function saveHome(ids, guide = homeState().guide, insights = homeState().insight
 }
 function renderHomeGuide() {
   if (!homeState().guide) return '';
-  return `<button class="home-guide-link" type="button" data-action="open-guide" data-section="start" id="home-guide"><span aria-hidden="true">📖</span> ${escapeHtml(t('Οδηγός χρήσης'))}</button>`;
+  return `<button class="home-guide-link" type="button" data-action="open-guide" data-section="start" id="home-guide"><span aria-hidden="true">${iconSvg('📖', 20)}</span> ${escapeHtml(t('Οδηγός χρήσης'))}</button>`;
 }
 function renderHomePrimary() {
   const ids = homeIds();
   if (!ids.length) return `<section class="home-primary home-primary-empty" id="home-quick" aria-labelledby="home-primary-title"><h2 class="visually-hidden" id="home-primary-title">${escapeHtml(t('Βασικές κινήσεις'))}</h2><p class="field-hint">${escapeHtml(t('Δεν έχεις διαλέξει συντομεύσεις για την αρχική. Όλες οι λειτουργίες είναι στα «Περισσότερα» και στο μενού.'))} <button class="text-button" type="button" data-view="settings" data-focus="home-card">${escapeHtml(t('Διάλεξε στις Ρυθμίσεις'))}</button></p></section>`;
   return `<section class="home-primary" id="home-quick" aria-labelledby="home-primary-title"><h2 class="visually-hidden" id="home-primary-title">${escapeHtml(t('Βασικές κινήσεις'))}</h2>
-    <div class="home-primary-grid${ids.length > 3 ? ' is-many' : ''}">${ids.map(homeAction).filter(Boolean).map((a) => `<button class="quick-action home-primary-action" type="button" data-action="quick" data-quick="${a.id}" id="home-primary-${a.id}"><span class="quick-action-icon" aria-hidden="true">${a.icon}</span><span class="home-primary-text"><strong>${escapeHtml(t(a.label))}</strong><small>${escapeHtml(t(a.hint))}</small></span></button>`).join('')}</div></section>`;
+    <div class="home-primary-grid${ids.length > 3 ? ' is-many' : ''}">${ids.map(homeAction).filter(Boolean).map((a) => `<button class="quick-action home-primary-action" type="button" data-action="quick" data-quick="${a.id}" id="home-primary-${a.id}"><span class="quick-action-icon" aria-hidden="true">${iconSvg(a.icon, 24)}</span><span class="home-primary-text"><strong>${escapeHtml(t(a.label))}</strong><small>${escapeHtml(t(a.hint))}</small></span></button>`).join('')}</div></section>`;
 }
 function renderHomeMore() {
   const chosen = new Set(homeIds());
@@ -920,6 +932,7 @@ function renderSettings() {
     <div class="settings-grid"><section class="panel settings-card" id="privacy"><span class="stat-icon">🔒</span><h2>Απόρρητο πρώτα</h2><p>Τα δεδομένα σου μένουν στη συσκευή σου και η εφαρμογή δουλεύει και χωρίς internet. Δεν υπάρχουν διαφημίσεις.</p><details class="privacy-details" id="privacy-details"><summary>Τι ακριβώς αποθηκεύεται και πού</summary><ul class="privacy-list"><li>Στη συσκευή σου: απόθεμα, λίστες, έξοδα, λογαριασμοί, μετακινήσεις, πρόγραμμα διατροφής και ρυθμίσεις. Δεν φεύγουν από εκεί αν δεν συνδεθείς.</li><li>Αν συνδεθείς: τα ίδια δεδομένα συγχρονίζονται στο Firebase (Google) και τα βλέπουν μόνο τα μέλη του νοικοκυριού σου. Μπορείς να αποσυνδεθείς ή να τα διαγράψεις όποτε θες.</li><li>Αποδείξεις με QR: ο σύνδεσμος της απόδειξης περνά από έναν μικρό διακομιστή μας (Cloudflare) μόνο για να διαβαστεί, όταν ο πάροχος δεν επιτρέπει απευθείας ανάγνωση. Δεν κρατάμε τα είδη, τα ποσά ή τη διεύθυνση IP σου, μόνο ανώνυμη μέτρηση (π.χ. «σούπερ μάρκετ, επιτυχία»), και όταν η απόδειξη διαβάζεται στη συσκευή σου (QR της ΑΑΔΕ, φωτογραφία ή απευθείας σύνδεση).</li><li>Φωτογραφίες και PDF (αποδείξεις, λογαριασμοί, πρόγραμμα διατροφής) διαβάζονται μέσα στο κινητό σου και δεν ανεβαίνουν πουθενά.</li><li>Barcode: στέλνεται μόνο ο αριθμός στο Open Food Facts. Οι βασικές συνταγές είναι μέσα στην εφαρμογή. Αν ψάξεις νέα συνταγή, στέλνεται μόνο η λέξη αναζήτησης στο TheMealDB. Ειδοποιήσεις με κλειστή εφαρμογή: ο διακομιστής μας (Cloudflare) κρατά μόνο τις ημερομηνίες υπενθύμισης, όχι ονόματα, ποσά ή προϊόντα.</li><li>Δεν υπάρχουν διαφημίσεις ούτε cookies παρακολούθησης. Χρησιμοποιούμε μόνο το ανώνυμο Cloudflare Web Analytics (χωρίς cookies) για να ξέρουμε πόσοι μπαίνουν και αν η εφαρμογή είναι γρήγορη.</li><li>Μετράμε ανώνυμα από ποια σελίδα ήρθες (π.χ. TikTok, Facebook), μόνο ως συνολικό αριθμό. Χωρίς προσωπικά στοιχεία και χωρίς να δίνουμε τίποτα σε τρίτους.</li><li>Η εφαρμογή φτιάχνεται από έναν άνθρωπο με τη βοήθεια AI. Εγώ αποφασίζω τι κάνει, τη δοκιμάζω καθημερινά και διορθώνω ό,τι βρεθεί. Η πρόσβαση στα δεδομένα ελέγχεται από κανόνες ασφαλείας και ο καθένας βλέπει μόνο τα δικά του.</li></ul></details><p class="privacy-policy-link" id="privacy-policy-link"><a href="./privacy.html" target="_blank" rel="noopener">Πλήρης πολιτική απορρήτου</a> · <a href="mailto:oikoslabs.apps@gmail.com" data-no-i18n>oikoslabs.apps@gmail.com</a></p><div class="privacy-note">Αν δεν έχεις συνδεθεί και καθαρίσεις τα δεδομένα του browser ή αλλάξεις συσκευή, χρησιμοποίησε αντίγραφο ασφαλείας.</div></section>
     ${renderSyncCard()}
     <section class="panel settings-card"><span class="stat-icon">◐</span><h2>Εμφάνιση</h2><p>Θέμα, μέγεθος γραμμάτων και αντίθεση. Ισχύουν σε όλη την εφαρμογή, σε αυτή τη συσκευή.</p><div class="theme-options" role="group" aria-label="Θέμα">${[['auto', 'Αυτόματο'], ['light', 'Φωτεινό'], ['dark', 'Σκούρο']].map(([value, label]) => `<button type="button" class="filter-chip ${currentTheme() === value ? 'is-active' : ''}" data-action="set-theme" data-theme="${value}" aria-pressed="${currentTheme() === value}">${label}</button>`).join('')}</div>
+      <label class="switch-row" for="true-black"><span class="switch-text"><strong>Καθαρό μαύρο (AMOLED)</strong><small>Εντελώς μαύρο φόντο στο σκούρο θέμα</small></span><input type="checkbox" role="switch" class="switch-input" id="true-black" ${trueBlack() ? 'checked' : ''}><span class="switch-track" aria-hidden="true"></span></label>
       <h3 class="settings-sub" id="text-size-label">Μέγεθος γραμμάτων</h3><div class="theme-options size-options" role="group" aria-labelledby="text-size-label">${[['normal', 'Κανονικά'], ['large', 'Μεγάλα'], ['xlarge', 'Πολύ μεγάλα']].map(([value, label]) => `<button type="button" class="filter-chip ${textSize() === value ? 'is-active' : ''}" data-action="set-text-size" data-size="${value}" aria-pressed="${textSize() === value}">${label}</button>`).join('')}</div>
       <label class="check-row"><input type="checkbox" id="high-contrast" ${highContrast() ? 'checked' : ''}> <span>Υψηλή αντίθεση (πιο έντονα γράμματα και περιγράμματα)</span></label></section>
     ${renderHomeCard()}${renderBarCard()}${renderLanguageCard()}
@@ -4987,6 +5000,7 @@ document.addEventListener('change', (event) => {
   if (event.target.dataset?.whopaidKey !== undefined) { state.payers = setPayer(state.payers || [], event.target.dataset.whopaidKey, event.target.value); if (persist()) { openPanels.add('whopaid-list'); renderApp(); } return; }
   if (event.target.id === 'bill-autopay') event.target.form.dataset.autoPayTouched = '1';
   if (event.target.id === 'scan-file') { const file = event.target.files?.[0]; event.target.value = ''; handleScanFile(file); return; }
+  if (event.target.id === 'true-black') { setTrueBlack(event.target.checked); document.querySelector('#true-black')?.focus(); return; }
   if (event.target.id === 'high-contrast') { setHighContrast(event.target.checked); renderApp(); document.querySelector('#high-contrast')?.focus(); return; }
   if (event.target.id === 'transport-type') { const fuel = event.target.value === 'fuel'; document.querySelector('#transport-fuel').hidden = !fuel; document.querySelector('#transport-ppl').hidden = !fuel; }
   if (event.target.id === 'bill-type') event.target.form.dataset.typeTouched = '1';
@@ -5380,6 +5394,7 @@ setInterval(runDailyChecks, 60 * 60 * 1000);
 startSync();
 initBackToTop();
 renderQuickBar();
+for (const id of ['#menu-sheet', '#quick-sheet']) { const d = document.querySelector(id); if (d) { new MutationObserver(updateQuickBarActive).observe(d, { attributes: true, attributeFilter: ['open'] }); d.addEventListener('close', updateQuickBarActive); } }
 // Long-press on the bottom bar → its settings.
 { let pressTimer = null;
   const openBarSettings = () => { navigate('settings'); requestAnimationFrame(() => document.querySelector('#bar-card')?.scrollIntoView({ block: 'start' })); };

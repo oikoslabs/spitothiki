@@ -9,7 +9,7 @@
   <title>Σπιτοθήκη — Το σπίτι σε τάξη</title>
   <script>try { const l = localStorage.getItem('spitothiki:lang') || ((navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'el'); document.documentElement.lang = l === 'en' ? 'en' : 'el'; } catch {}</script>
   <script>try { const z = localStorage.getItem('spitothiki:text-size'); if (z === 'large' || z === 'xlarge') document.documentElement.dataset.text = z; if (localStorage.getItem('spitothiki:contrast') === 'high') document.documentElement.dataset.contrast = 'high'; } catch {}</script>
-  <script>try { const t = localStorage.getItem('spitothiki:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
+  <script>try { const t = localStorage.getItem('spitothiki:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; if (localStorage.getItem('spitothiki:true-black') === '1') document.documentElement.dataset.trueBlack = '1'; } catch {}</script>
   <link rel="preload" href="fonts/commissioner-greek.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=172">
   <link rel="modulepreload" href="src/app.js?v=172">
