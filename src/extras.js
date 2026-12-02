@@ -28,7 +28,7 @@ function makeId(prefix) {
 }
 export const foldName = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('el-GR');
 // First grapheme (an emoji can be several code points).
-function cleanEmoji(value) {
+export function cleanEmoji(value) {
   const s = String(value || '').trim();
   if (!s) return '';
   const parts = typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter().segment(s)].map((x) => x.segment) : [...s];
@@ -36,15 +36,24 @@ function cleanEmoji(value) {
 }
 
 // Emoji guess from the item name (Greek or English); '' when nothing fits.
-const EMOJI_HINTS = [
+// More specific patterns come first. Existing everyday matches are kept; a few bakery/dessert
+// words (τυρόπιτα, κρουασάν, σουβλάκι, γλυκό) get a closer emoji than the older broad groups.
+export const EMOJI_HINTS = [
   [/καφ|φρεντο|freddo|espresso|εσπρεσ|καπουτσ|cappuc|latte|coffee|nescaf|φραπε|frappe/, '☕'],
   [/τσαι|tea\b/, '🍵'],
-  [/σαντουιτσ|sandwich|τοστ|toast|κουλουρ|πιτα|σουβλακ|σνακ|snack|μπουγατσ|τυροπιτ|σπανακοπ|κρουασαν|croissant|μπαγκετ/, '🥪'],
+  [/φουρν|baker|ψωμ|τυροπιτ|κρουασαν|croissant/, '🥐'],
+  [/πιτσα|pizza/, '🍕'],
+  [/μπεργκερ|burger/, '🍔'],
+  [/σουβλακ|γυρο|gyro|souvlaki|kebab/, '🥙'],
+  [/σαντουιτσ|sandwich|τοστ|toast|κουλουρ|πιτα|σνακ|snack|μπουγατσ|σπανακοπ|μπαγκετ/, '🥪'],
+  [/φαγητ|γευμα|ταβερν|εστιατορ|restaurant|\bdinner\b|\blunch\b|\bmeal\b|\bfood\b/, '🍽️'],
+  [/τουρτ|κεικ|cake|dessert|γλυκ|sweets?\b/, '🍰'],
+  [/φρουτ|fruits?\b|μηλο|apple/, '🍎'],
   [/τσιγαρ|καπν|tobacco|cigar|στριφτ/, '🚬'],
   [/χαρτακ|rolling|papers/, '📄'],
   [/φιλτρ|filter/, '🔘'],
   [/εφημερ|περιοδικ|newspaper|magazine/, '📰'],
-  [/νερο|water/, '💧'],
+  [/νερο|waters?\b/, '💧'],
   [/μπυρ|beer/, '🍺'],
   [/κρασ|wine/, '🍷'],
   [/αναψυκ|cola|κοκα|soda|πορτοκαλαδ|ενεργειακ|energy|red ?bull|monster/, '🥤'],
@@ -52,13 +61,46 @@ const EMOJI_HINTS = [
   [/λαχει|λοττο|lotto|τζοκερ|joker|ξυστ|στοιχημ|bet/, '🎟️'],
   [/σοκολατ|chocolate|γκοφρετ|μπαρα/, '🍫'],
   [/παγωτ|ice ?cream/, '🍦'],
-  [/τσιχλ|gum|καραμελ|candy|γλυκ|sweet/, '🍬'],
+  [/τσιχλ|gum|καραμελ|candy/, '🍬'],
   [/πατατακ|chips|γαριδακ/, '🍟'],
+  [/φαρμακ|pharmacy/, '💊'],
+  [/γιατρ|ιατρ|doctor|κλινικ/, '🩺'],
+  [/οδοντ|dentist/, '🦷'],
+  [/νοσοκομ|hospital/, '🏥'],
+  [/βενζιν|καυσιμ|petrol|diesel|\bfuel\b|gas ?station/, '⛽'],
+  [/διοδι|tolls?\b/, '🛣️'],
+  [/ταξι|taxi|uber|beat/, '🚕'],
+  [/πλυντηρι.*αυτοκιν|αυτοκινητ.*πλυν|car ?wash|carwash/, '🚗'],
   [/παρκινγκ|parking|σταθμευσ/, '🅿️'],
-  [/εισιτηρ|ticket|μετρο|λεωφορ|metro|bus/, '🎫']
+  [/εισιτηρ|ticket|μετρο|λεωφορ|\bmetro\b|\bbus\b/, '🎫'],
+  [/κουρει|κομμωτ|κουρεμ|barber|haircut|salon/, '💇'],
+  [/καλλυντικ|προσωπικη φροντιδ|cosmetic|skincare|σαμπουαν|shampoo/, '🧴'],
+  [/δωρο|δωρα\b|gift|\bpresent\b/, '🎁'],
+  [/λουλουδ|ανθοδ|ανθη|flowers?\b|bouquet/, '💐'],
+  [/κατοικιδι|σκυλ|γατ|\bdogs?\b|\bcats?\b|\bpets?\b|\bvet\b/, '🐾'],
+  [/σινεμα|θεατρ|cinema|theat(?:re|er)|ταινι|movie/, '🎬'],
+  [/γυμναστηρ|\bgym\b|fitness/, '🏋️'],
+  [/ρουχ|clothes|clothing|shirt/, '👕'],
+  [/παπουτσ|shoes?\b|sneakers?\b/, '👟'],
+  [/βιβλι|books?\b/, '📚'],
+  [/παιχνιδ|\bgames?\b|gaming|playstation|xbox|nintendo/, '🎮'],
+  [/εργαλει|σπιτι|\bhome\b|\btools?\b|hardware|diy\b/, '🔧'],
+  [/ταχυδρομ|κουριερ|courier|\bpost\b|shipping|δεμα/, '📦'],
+  [/τηλεφων|κινητ|\bsim\b|mobile|\bphones?\b/, '📱'],
+  [/καθαριστηρ|dry ?clean|laundry|στεγνωτ/, '🧺'],
+  [/τραπεζ|προμηθει|\bbank\b|commission|\batm\b/, '💳']
 ];
+// Compact palette for the «+ Νέο κουμπί» / edit picker (everyday icons, no duplicates).
+export const EXTRA_EMOJI_GROUPS = [
+  { id: 'food', label: 'Φαγητό & ποτά', emojis: ['☕', '🍵', '🥐', '🍕', '🍔', '🥙', '🥪', '🍽️', '🍰', '🍎', '🍫', '🍦', '🍬', '🍟', '🥤', '🍺', '🍷'] },
+  { id: 'out', label: 'Μετακίνηση & έξω', emojis: ['⛽', '🛣️', '🚕', '🚗', '🎫', '🅿️', '🚌', '✈️'] },
+  { id: 'health', label: 'Υγεία & προσωπικά', emojis: ['💊', '🩺', '💇', '🧴', '🦷', '🏥'] },
+  { id: 'home', label: 'Σπίτι & ψώνια', emojis: ['🎁', '💐', '🐾', '👕', '👟', '📚', '🔧', '📦', '📱', '🧺', '💳', '🛒'] },
+  { id: 'fun', label: 'Διασκέδαση & άλλα', emojis: ['🎬', '🏋️', '🎮', '📰', '🎟️', '🧾', '🏠'] }
+];
+export const EXTRA_EMOJI_PALETTE = EXTRA_EMOJI_GROUPS.flatMap((g) => g.emojis);
 export function suggestEmoji(name) {
-  const n = foldName(name);
+  const n = foldName(name).replace(/ς/g, 'σ'); // final sigma so σαντουιτσ matches Σάντουιτς
   if (!n) return '';
   for (const [re, emoji] of EMOJI_HINTS) if (re.test(n)) return emoji;
   return '';

@@ -53,7 +53,7 @@ import { addManualExpense, createManualExpense, guessManualCategory, manualCateg
 import { EXPENSE_CAT_DEFAULT_EMOJI, NO_CATEGORY, createExpenseCategory, deleteExpenseCategory, effectiveItemCategory, expenseCategories, expenseCategoryMonth, rememberedExpenseCategory, upsertExpenseCategory, visibleSpendRows } from './expense-cats.js';
 import { BACKUP_SNOOZE_KEY, LAST_BACKUP_KEY, backupReminderDue, dequeue, enqueue, hasData, loadQueue, saveQueue } from './offline.js';
 import { TRANSPORT_ICONS, TRANSPORT_TYPES, applyTransportRecurring, classifyReceipt, consumptionFor, createTransport, createTransportRecurring, fuelStats, mergeAadePhoto, pricePerLiter, transportMonth } from './transport.js';
-import { EXTRA_DEFAULT_EMOJI, EXTRA_SUGGESTIONS, LEGACY_EXTRA_CATEGORIES, createExtra, createExtraCategory, deleteExtraCategory, extraCategories, findExtraCategory, suggestEmoji, extrasMonth, extrasSummary, lastUnitPrice, quickExtra, setExtraQty, unitPrice } from './extras.js';
+import { EXTRA_DEFAULT_EMOJI, EXTRA_SUGGESTIONS, LEGACY_EXTRA_CATEGORIES, createExtra, createExtraCategory, deleteExtraCategory, extraCategories, findExtraCategory, suggestEmoji, cleanEmoji, EXTRA_EMOJI_GROUPS, extrasMonth, extrasSummary, lastUnitPrice, quickExtra, setExtraQty, unitPrice } from './extras.js';
 import { getLang, locale, setLang, t, translateDom, untranslatedGreek } from './i18n.js';
 import { daysUntil, escapeHtml, expiryLabel, formatDate, localDateKey, readKey, writeKey } from './format.js';
 import { THEME_KEY, applyTheme, currentTheme, setTrueBlack, trueBlack } from './theme.js';
@@ -3624,10 +3624,45 @@ function renderExtrasSuggestions() {
 // Typing an item once (name + price) records it today and turns it into a quick button.
 function renderExtrasNewForm(first) {
   return `<form class="extras-new" id="extras-new-form" novalidate><label class="field-label" for="extras-new-name">${escapeHtml(t(first ? 'Το πρώτο σου κουμπί' : '＋ Νέο κουμπί'))}</label>
-    <div class="extras-new-row"><input class="field-input extras-emoji-input" id="extras-new-emoji" name="emoji" maxlength="16" placeholder="${EXTRA_DEFAULT_EMOJI}" aria-label="${escapeHtml(t('Εικονίδιο (προαιρετικό)'))}"><input class="field-input" id="extras-new-name" name="name" maxlength="40" placeholder="${escapeHtml(t('π.χ. Φρέντο'))}" aria-label="${escapeHtml(t('Τι αγόρασες;'))}" autocomplete="off"><input class="field-input" id="extras-new-amount" name="amount" type="number" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="€" aria-label="${escapeHtml(t('Ποσό (€)'))}"><button class="button button-primary" type="submit" id="extras-new-save">${escapeHtml(t('Καταχώριση'))}</button></div>
+    <div class="extras-new-row">${emojiPickButton('extras-new-emoji')}<input class="field-input" id="extras-new-name" name="name" maxlength="40" placeholder="${escapeHtml(t('π.χ. Φρέντο'))}" aria-label="${escapeHtml(t('Τι αγόρασες;'))}" autocomplete="off"><input class="field-input" id="extras-new-amount" name="amount" type="number" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="€" aria-label="${escapeHtml(t('Ποσό (€)'))}"><button class="button button-primary" type="submit" id="extras-new-save">${escapeHtml(t('Καταχώριση'))}</button>${emojiPickerPanel('extras-new-emoji')}</div>
     <p class="field-hint">${escapeHtml(t('Καταχωρείται σήμερα και γίνεται κουμπί· την επόμενη φορά αρκεί ένα πάτημα.'))}</p>
     <p class="form-error" id="extras-new-error" role="alert" hidden></p></form>`;
 }
+
+function emojiPickButton(inputId, value = '') {
+  const shown = value || EXTRA_DEFAULT_EMOJI;
+  return `<button type="button" class="emoji-pick-btn" data-action="emoji-pick-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="${escapeHtml(inputId)}-picker" aria-label="${escapeHtml(t('Εικονίδιο (προαιρετικό)'))}" title="${escapeHtml(t('Διάλεξε εικονίδιο'))}"><span class="emoji-pick-preview" aria-hidden="true">${escapeHtml(shown)}</span></button>
+    <input class="extras-emoji-input visually-hidden" id="${escapeHtml(inputId)}" name="emoji" maxlength="16" value="${escapeHtml(value)}" placeholder="${EXTRA_DEFAULT_EMOJI}" data-emoji-manual="${value ? '1' : ''}" tabindex="-1" autocomplete="off">`;
+}
+function emojiPickerPanel(inputId) {
+  const groups = EXTRA_EMOJI_GROUPS.map((g) => `<div class="emoji-picker-group"><h3 class="emoji-picker-label">${escapeHtml(t(g.label))}</h3><div class="emoji-picker-grid" role="group" aria-label="${escapeHtml(t(g.label))}">${g.emojis.map((e) => `<button type="button" class="emoji-pick-choice" data-action="emoji-pick" data-emoji="${escapeHtml(e)}" aria-label="${escapeHtml(t('Εικονίδιο {emoji}', { emoji: e }))}" data-no-i18n>${e}</button>`).join('')}</div></div>`).join('');
+  return `<div class="emoji-picker" id="${escapeHtml(inputId)}-picker" hidden role="dialog" aria-label="${escapeHtml(t('Διάλεξε εικονίδιο'))}">
+      ${groups}
+      <div class="emoji-picker-custom"><label class="field-label" for="${escapeHtml(inputId)}-custom">${escapeHtml(t('Άλλο emoji'))}</label><input class="field-input" id="${escapeHtml(inputId)}-custom" maxlength="16" autocomplete="off" inputmode="text" data-emoji-custom="${escapeHtml(inputId)}" placeholder="${escapeHtml(t('Γράψε ή επικόλλησε ένα emoji'))}" aria-label="${escapeHtml(t('Άλλο emoji'))}"></div>
+    </div>`;
+}
+function closeEmojiPickers(except) {
+  document.querySelectorAll('.emoji-picker').forEach((p) => {
+    if (p === except) return;
+    p.hidden = true;
+    document.querySelector(`[aria-controls="${p.id}"]`)?.setAttribute('aria-expanded', 'false');
+  });
+}
+function setEmojiPreview(input, emoji, manual) {
+  if (!input) return;
+  if (manual) { input.value = emoji; input.dataset.emojiManual = '1'; }
+  else { input.value = ''; delete input.dataset.emojiManual; }
+  const preview = input.form?.querySelector('.emoji-pick-preview');
+  if (preview) preview.textContent = emoji || input.placeholder || EXTRA_DEFAULT_EMOJI;
+  input.placeholder = emoji || EXTRA_DEFAULT_EMOJI;
+}
+function syncExtrasEmojiFromName(nameInput) {
+  const input = nameInput?.form?.elements?.emoji;
+  if (!input || input.dataset.emojiManual === '1') return;
+  const suggested = suggestEmoji(nameInput.value) || EXTRA_DEFAULT_EMOJI;
+  setEmojiPreview(input, suggested, false);
+}
+
 function saveExtrasNew(form) {
   const error = document.querySelector('#extras-new-error');
   const name = form.elements.name.value;
@@ -3668,7 +3703,7 @@ function renderExtrasCategories() {
   const cats = extraCats();
   if (!cats.length) return '';
   const row = (c) => (extrasCatEdit === c.id
-    ? `<li><form class="extras-cat-form" id="extras-cat-edit-form" novalidate><input type="hidden" name="catId" value="${escapeHtml(c.id)}"><input class="field-input extras-emoji-input" name="emoji" maxlength="16" value="${escapeHtml(c.emoji)}" aria-label="${escapeHtml(t('Εικονίδιο (προαιρετικό)'))}"><input class="field-input" name="name" maxlength="40" value="${escapeHtml(extraCatLabel(c))}" aria-label="${escapeHtml(t('Όνομα κατηγορίας'))}" data-no-i18n><button class="button button-primary" type="submit">${escapeHtml(t('Αποθήκευση'))}</button><button class="button button-quiet" type="button" data-action="extras-cat-cancel">${escapeHtml(t('Άκυρο'))}</button></form></li>`
+    ? `<li><form class="extras-cat-form" id="extras-cat-edit-form" novalidate><input type="hidden" name="catId" value="${escapeHtml(c.id)}">${emojiPickButton('extras-cat-emoji', c.emoji || '')}<input class="field-input" name="name" maxlength="40" value="${escapeHtml(extraCatLabel(c))}" aria-label="${escapeHtml(t('Όνομα κατηγορίας'))}" data-no-i18n><button class="button button-primary" type="submit">${escapeHtml(t('Αποθήκευση'))}</button><button class="button button-quiet" type="button" data-action="extras-cat-cancel">${escapeHtml(t('Άκυρο'))}</button>${emojiPickerPanel('extras-cat-emoji')}</form></li>`
     : `<li><span class="product-name">${escapeHtml(c.emoji || EXTRA_DEFAULT_EMOJI)} ${escapeHtml(extraCatLabel(c))}</span><span class="extras-cat-actions"><button class="icon-button" type="button" data-action="extras-cat-edit" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('Μετονομασία'))}">✎</button><button class="icon-button" type="button" data-action="extras-cat-delete" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('Διαγραφή'))}">🗑️</button></span></li>`);
   return `<details class="panel collapsible extras-cats" id="extras-categories" ${extrasCatEdit || openPanels.has('extras-categories') ? 'open' : ''}><summary><h2>${escapeHtml(t('Τα κουμπιά μου'))}</h2><span class="field-hint">${escapeHtml(t('Μετονόμασε ή αφαίρεσε κουμπιά. Τα πιο συχνά μπαίνουν πρώτα.'))}</span></summary>
     <ul class="waste-top" id="extras-cat-list">${cats.map(row).join('')}</ul>
@@ -4648,6 +4683,22 @@ function handleAction(button) {
   else if (action === 'extras-last-edit' || action === 'extras-edit') { const e = (state.extras || []).find((x) => x.id === (action === 'extras-edit' ? id : extrasLast)); if (e) { closeExtrasHistory(); extrasDraft = { ...e }; extrasLast = null; renderApp(); requestAnimationFrame(() => { document.querySelector('#extras-add')?.scrollIntoView({ block: 'center' }); const el = document.querySelector('#extras-amount'); el?.focus(); el?.select?.(); }); } }
   else if (action === 'extras-cancel') { extrasDraft = null; renderApp(); }
   else if (action === 'extras-delete') undoable('Το μικροέξοδο διαγράφηκε.', () => { state.extras = (state.extras || []).filter((e) => e.id !== id); if (extrasLast === id) extrasLast = null; if (persist()) { renderApp(); if (extrasHistoryDialog()?.open) renderExtrasHistory(); } });
+  else if (action === 'emoji-pick-open') {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    if (!panel) return;
+    const opening = panel.hidden;
+    closeEmojiPickers(opening ? panel : null);
+    panel.hidden = !opening;
+    button.setAttribute('aria-expanded', String(opening));
+    if (opening) { requestAnimationFrame(() => panel.scrollIntoView({ block: 'nearest' })); }
+  }
+  else if (action === 'emoji-pick') {
+    const form = button.form || button.closest('form');
+    const input = form?.elements?.emoji;
+    setEmojiPreview(input, button.dataset.emoji, true);
+    closeEmojiPickers();
+    form?.elements?.name?.focus?.();
+  }
   else if (action === 'extras-cat-edit') { extrasCatEdit = id; renderApp(); document.querySelector('#extras-cat-edit-form input[name="name"]')?.focus(); }
   else if (action === 'extras-cat-cancel') { extrasCatEdit = null; renderApp(); }
   else if (action === 'extras-cat-delete') undoable('Το κουμπί αφαιρέθηκε. Τα έξοδά του μένουν στο ιστορικό.', () => { state.extraCategories = deleteExtraCategory(state.extraCategories || [], id); if (extrasAsk === id) extrasAsk = null; if (persist()) renderApp(); });
@@ -4939,6 +4990,7 @@ document.addEventListener('pointerdown', (event) => {
 }, { passive: true });
 
 document.addEventListener('click', (event) => {
+  if (!event.target.closest?.('.emoji-picker, [data-action="emoji-pick-open"]')) closeEmojiPickers();
   const clearSearch = event.target.closest?.('[data-list-search-clear]');
   if (clearSearch) { const target = clearSearch.dataset.listSearchClear; listQueries[target] = ''; runListSearch(target); document.querySelector(`[data-list-search="${target}"]`)?.focus(); return; }
   const viewButton = event.target.closest('[data-view]');
@@ -4961,6 +5013,7 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && document.querySelector('.emoji-picker:not([hidden])')) { event.preventDefault(); closeEmojiPickers(); return; }
   // Enter in the inline «＋ Νέα κατηγορία» adds the category instead of submitting the whole form.
   if (event.key === 'Enter' && (event.target.id === 'expcat-new-name' || event.target.id === 'expcat-new-emoji')) { event.preventDefault(); addExpCatInline(); }
   if (event.key === 'Escape' && event.target.closest?.('.expcat-new')) { event.preventDefault(); event.stopPropagation(); closeExpCatInline(); }
@@ -4968,7 +5021,8 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('input', (event) => {
   if (event.target.dataset?.listSearch) { listQueries[event.target.dataset.listSearch] = event.target.value; runListSearch(event.target.dataset.listSearch); return; }
   if (event.target.id === 'ptype-name') { const e = document.querySelector('#ptype-emoji'); if (e) e.placeholder = suggestTypeEmoji(event.target.value) || PRODUCT_TYPE_DEFAULT_EMOJI; }
-  if (event.target.id === 'extras-new-name') { const e = document.querySelector('#extras-new-emoji'); if (e) e.placeholder = suggestEmoji(event.target.value) || EXTRA_DEFAULT_EMOJI; }
+  if (event.target.id === 'extras-new-name' || (event.target.name === 'name' && event.target.form?.id === 'extras-cat-edit-form')) syncExtrasEmojiFromName(event.target);
+  if (event.target.dataset?.emojiCustom) { const input = document.getElementById(event.target.dataset.emojiCustom); const emoji = cleanEmoji(event.target.value); if (emoji) setEmojiPreview(input, emoji, true); else if (input) { delete input.dataset.emojiManual; syncExtrasEmojiFromName(input.form?.elements?.name); } }
   if (event.target.id === 'bill-name' && !event.target.form.dataset.typeTouched) event.target.form.elements.type.value = guessBillType(event.target.value);
   if (event.target.id === 'manual-store') {
     if (!event.target.form.dataset.groupTouched && event.target.form.elements.category) event.target.form.elements.category.value = guessManualCategory(event.target.value) || 'Άλλο';

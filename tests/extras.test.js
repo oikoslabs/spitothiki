@@ -24,7 +24,7 @@ test('extras: no fixed buttons; typed items become buttons; emoji guessed from t
   assert.throws(() => createExtraCategory({ name: 'φρεντο' }, stored, now));
   assert.throws(() => createExtraCategory({ name: '  ' }, stored, now));
   assert.equal(findExtraCategory(extraCategories(stored), ' ΦΡΈΝΤΟ ').id, stored[0].id);
-  assert.deepEqual([suggestEmoji('Τυρόπιτα'), suggestEmoji('Εφημερίδα'), suggestEmoji('Red Bull'), suggestEmoji('xyz')], ['🥪', '📰', '🥤', '']);
+  assert.deepEqual([suggestEmoji('Τυρόπιτα'), suggestEmoji('Εφημερίδα'), suggestEmoji('Red Bull'), suggestEmoji('xyz')], ['🥐', '📰', '🥤', '']);
   const id = stored[1].id;
   assert.equal(extraCategories(deleteExtraCategory(stored, id, now)).some((c) => c.id === id), false);
 });
