@@ -176,3 +176,20 @@ test('bill-pay: toast string does not mention RF jargon in the i18n key', () => 
   assert.match(BILL_PAY_TOAST, /κωδικός πληρωμής/i);
   assert.doesNotMatch(BILL_PAY_TOAST, /\bRF\b/);
 });
+
+test('bill-pay: «Πληρώθηκε» (bill-pay) and «Πλήρωσε» (bill-rf-pay) stay separate actions', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(app, /data-action="bill-pay" data-id="\$\{escapeHtml\(bill\.id\)\}">✓ Πληρώθηκε<\/button>/);
+  assert.match(app, /action === 'bill-pay'\) \{\s*const \{ bills, next \} = payBill\(/);
+  assert.match(app, /action === 'bill-rf-pay'\)/);
+  assert.doesNotMatch(app, /stopPropagation\(\)[^\n]*bill/);
+});
+
+test('bill-pay: auto theme only darkens the «Πλήρωσε» pill when the phone is in dark mode', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const lines = css.split('\n').filter((l) => l.includes(':root:not([data-theme="light"]) .bill-actions .bill-rf-pay'));
+  assert.ok(lines.length >= 1);
+  for (const line of lines) assert.match(line, /@media \(prefers-color-scheme: dark\)/);
+});
