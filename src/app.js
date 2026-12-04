@@ -17,6 +17,7 @@ import { RECURRING_INTERVALS, applyRecurring, createRecurring, dueFromSnapshot, 
 import { MEAL_SLOTS, copyPreviousWeek, createMeal, recipeFromMealDb, shiftDays, weekDays, weekShoppingNeeds, weekStart } from './mealplan.js';
 import { BUILTIN_RECIPES, RECIPE_CATS } from './recipes.js';
 import { BILL_ICONS, BILL_PERIODS, BILL_TYPES, applyAutoPay, autoPayFor, incomeTaxPlan, billCountInfo, billsMonthList, billsMonthSplit, scheduledDebits, billStats, billsDue, createBill, guessBillType, paidHistory, parseBillCode, unpaidBills, payBill, unpayBill } from './bills.js';
+import { BILL_PAY_TOAST, canOfferBillPay, copyBillRf, officialPayPage, openOfficialPayPage } from './bill-pay.js';
 import { findDuplicateBill, isUtilityBill, parseBillText, readBillFile } from './bill-pdf.js';
 import { initDietUi, renderDietSection } from './diet-ui.js';
 import { SHARED, cleanName, memberNames, monthBalance, monthExpenses, payerOf, setPayer, settlementsFor } from './whopaid.js';
@@ -102,7 +103,7 @@ let toastTimer;
 let confirmAction = null;
 
 
-function showToast(message, { undo = null, scan = false } = {}) {
+function showToast(message, { undo = null, scan = false, ms } = {}) {
   toast.textContent = t(message);
   toastUndo = undo;
   if (scan) { // v1.9.0: «Σκάναρε τώρα» button (opens the scanner)
@@ -118,7 +119,7 @@ function showToast(message, { undo = null, scan = false } = {}) {
   toast.classList.toggle('has-undo', Boolean(undo || scan));
   toast.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.classList.remove('is-visible'); toastUndo = null; }, undo || scan ? 8000 : 2600);
+  toastTimer = setTimeout(() => { toast.classList.remove('is-visible'); toastUndo = null; }, undo || scan ? 8000 : (ms ?? 2600));
 }
 let toastUndo = null;
 // Reversible delete: do it at once and offer «Αναίρεση» in the toast (only the lists that changed are restored).
@@ -3828,14 +3829,24 @@ function billDueLabel(bill) {
   return t('Λήγει σε {days} ημέρες ({date})', { days, date: formatDate(bill.due) });
 }
 
+
+// Copy the saved RF locally and, when the provider has a verified official page, open that page.
+// The RF is never put in the URL and is never sent to logs or stats.
+function startBillRfPay(bill, mount) {
+  openOfficialPayPage(officialPayPage(bill?.name));
+  copyBillRf(bill, { document, mount }).then((result) => {
+    if (result.ok) showToast(BILL_PAY_TOAST, { ms: 5200 });
+  });
+}
+
 function renderBillRow(bill) {
   const today = localDateKey();
   const state_ = bill.paid ? 'paid' : bill.autoPay ? 'debit' : bill.due < today ? 'overdue' : billsDue([bill], today).length ? 'soon' : 'later';
   return `<article class="product-card bill-row is-${state_}" data-bill="${escapeHtml(bill.id)}"><span class="product-emoji" aria-hidden="true">${BILL_ICONS[bill.type] || '📄'}</span>
     <div class="bill-main"><h3 class="product-name"><span data-no-i18n>${escapeHtml(bill.name)}</span>${bill.autoPay ? ` <span class="bill-badge">${escapeHtml(t('🏦 Πάγια εντολή'))}</span>` : ''}</h3><p class="bill-meta"><span class="bill-due">${escapeHtml(billDueLabel(bill))}</span>${bill.period ? ` · <span>${escapeHtml(t(BILL_PERIOD_LABELS[bill.period]))}</span>` : ''}${bill.installments ? ` · <span class="bill-installment">${escapeHtml(t('δόση {n} από {total}', { n: bill.installment || 1, total: bill.installments }))}</span>` : ''}${bill.billingFrom && bill.billingTo ? ` · <span class="bill-billing">${escapeHtml(t('περίοδος {from} – {to}', { from: formatDate(bill.billingFrom), to: formatDate(bill.billingTo) }))}</span>` : ''}${bill.reference ? ` · <code class="bill-ref" data-no-i18n>${escapeHtml(bill.reference)}</code>` : ''}</p></div>
     <strong class="bill-amount">${escapeHtml(money(bill.amount))}</strong>
-    <div class="bill-actions">${bill.autoPay && !bill.paid ? '' : bill.paid ? `<button class="button button-quiet" type="button" data-action="bill-unpay" data-id="${escapeHtml(bill.id)}">Αναίρεση</button>` : `<button class="button button-primary" type="button" data-action="bill-pay" data-id="${escapeHtml(bill.id)}">✓ Πληρώθηκε</button>`}
-    ${bill.reference ? `<button class="icon-button" type="button" data-action="bill-copy" data-id="${escapeHtml(bill.id)}" aria-label="${escapeHtml(t('Αντιγραφή κωδικού {name}', { name: bill.name }))}">📋</button>` : ''}
+    <div class="bill-actions">${canOfferBillPay(bill) ? `<button class="button button-quiet bill-rf-pay" type="button" data-action="bill-rf-pay" data-id="${escapeHtml(bill.id)}" data-no-i18n>${escapeHtml(getLang() === 'en' ? 'Pay' : 'Πλήρωσε')}</button>` : ''}${bill.autoPay && !bill.paid ? '' : bill.paid ? `<button class="button button-quiet" type="button" data-action="bill-unpay" data-id="${escapeHtml(bill.id)}">Αναίρεση</button>` : `<button class="button button-primary" type="button" data-action="bill-pay" data-id="${escapeHtml(bill.id)}">✓ Πληρώθηκε</button>`}
+    ${bill.reference ? `<button class="icon-button" type="button" data-action="bill-copy" data-id="${escapeHtml(bill.id)}" aria-label="${escapeHtml(t('Αντιγραφή κωδικού {name}', { name: bill.name }))}" title="${escapeHtml(t('Αντιγραφή'))}">📋</button>` : ''}
     <button class="icon-button" type="button" data-action="bill-edit" data-id="${escapeHtml(bill.id)}" aria-label="${escapeHtml(t('Επεξεργασία {name}', { name: bill.name }))}">✎</button><button class="icon-button" type="button" data-action="bill-delete" data-id="${escapeHtml(bill.id)}" aria-label="${escapeHtml(t('Διαγραφή {name}', { name: bill.name }))}">🗑️</button></div></article>`;
 }
 
@@ -4725,6 +4736,10 @@ function handleAction(button) {
   else if (action === 'bill-copy') {
     const bill = (state.bills || []).find((entry) => entry.id === id);
     navigator.clipboard?.writeText(bill?.reference || '').then(() => showToast('Ο κωδικός πληρωμής αντιγράφηκε.'), () => showToast(bill?.reference || ''));
+  } else if (action === 'bill-rf-pay') {
+    const bill = (state.bills || []).find((entry) => entry.id === id);
+    if (!canOfferBillPay(bill)) return;
+    startBillRfPay(bill, button.closest('.bill-row'));
   } else if (action === 'bill-delete') {
     const bill = (state.bills || []).find((entry) => entry.id === id);
     if (!bill) return;
