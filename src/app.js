@@ -391,12 +391,12 @@ function renderExpiryPill(item) {
 }
 
 function renderMiniProduct(item) {
-  const icon = typeEmoji(item.category);
+  const icon = typeIcon(item.category, 20);
   return `<div class="product-row"><span class="product-emoji" aria-hidden="true">${icon}</span><div class="product-main"><strong class="product-name">${escapeHtml(item.name)}</strong><div class="product-detail"><span data-no-i18n>${escapeHtml(typeName(item.category, t))}</span>${renderExpiryPill(item)}</div></div><span class="quantity-chip">${escapeHtml(item.quantity)} ${escapeHtml(t(item.unit))}</span></div>`;
 }
 
 function renderInventoryCard(item) {
-  const icon = typeEmoji(item.category);
+  const icon = typeIcon(item.category, 22);
   const location = item.location ? `<span class="meta-tag">${escapeHtml(t(item.location))}</span>` : '';
   const expiry = item.expiry ? `<span class="meta-tag">${escapeHtml(expiryLabel(item.expiry))}</span>` : '';
   const low = Number(item.minimum) > 0 && Number(item.quantity) <= Number(item.minimum);
@@ -841,7 +841,7 @@ function renderPantry() {
     <div class="settings-actions page-actions">${renderReceiptButton()}</div>
     <section class="panel"><div class="toolbar"><label class="search-wrap"><span aria-hidden="true">⌕</span><input id="pantry-search" class="search-input" type="search" value="${escapeHtml(pantryQuery)}" placeholder="Αναζήτηση προϊόντος ή θέσης" aria-label="Αναζήτηση στο απόθεμα"></label><span class="inventory-count" id="inventory-count">${t('{count} προϊόντα', { count: state.items.length })}</span></div>
     ${pantryStatus === 'expiring' ? `<div class="active-filter" id="pantry-status-filter" role="status"><span>${escapeHtml(t('Εμφανίζονται μόνο όσα λήγουν μέσα σε 7 ημέρες ή έληξαν, πρώτα τα πιο επείγοντα.'))}</span><button type="button" class="filter-chip is-active" data-action="clear-pantry-status" aria-label="${escapeHtml(t('Κατάργηση φίλτρου: Λήγουν ή έληξαν'))}">◷ ${escapeHtml(t('Λήγουν ή έληξαν'))} ×</button></div>` : ''}
-    <div class="filter-row" aria-label="Φίλτρο είδους προϊόντος">${categories.map((category) => `<button type="button" class="filter-chip ${pantryCategory === category ? 'is-active' : ''}" data-action="filter-category" data-category="${escapeHtml(category)}" aria-pressed="${pantryCategory === category}">${category === 'Όλα' ? escapeHtml(category) : `<span aria-hidden="true">${typeEmoji(category)}</span> <span data-no-i18n>${escapeHtml(typeName(category, t))}</span>`}</button>`).join('')}</div>
+    <div class="filter-row" aria-label="Φίλτρο είδους προϊόντος">${categories.map((category) => `<button type="button" class="filter-chip ${pantryCategory === category ? 'is-active' : ''}" data-action="filter-category" data-category="${escapeHtml(category)}" aria-pressed="${pantryCategory === category}">${category === 'Όλα' ? escapeHtml(category) : `${typeMark(category, 16)}`}</button>`).join('')}</div>
     <div id="inventory-list" class="inventory-list"></div></section>`;
 }
 
@@ -882,7 +882,9 @@ function renderPriceField(row) {
 const STORE_KEY = 'spitothiki:store';
 let storesOpen = false;
 const activeStore = () => { let id = ''; try { id = localStorage.getItem(STORE_KEY) || ''; } catch {} return (state.stores || []).find((store) => store.id === id) || null; };
-const categoryLabel = (category) => typeLabel(category, t); // v1.9.20: built-in or own product type
+const categoryLabel = (category) => typeLabel(category, t); // v1.9.20: built-in or own product type (plain text: selects, CSV, insight copy)
+function typeIcon(value, size = 20) { return iconSvg(typeEmoji(value), size); }
+function typeMark(value, size = 18) { return `<span class="type-icon" aria-hidden="true">${typeIcon(value, size)}</span> <span data-no-i18n>${escapeHtml(typeName(value, t))}</span>`; }
 // <option>s for every «Είδος προϊόντος» list (built-ins + own types). Own names are never translated.
 const typeOptions = (selected) => allProductTypes().map((c) => `<option value="${escapeHtml(c)}"${c === selected ? ' selected' : ''}${isCustomTypeId(c) ? ' data-no-i18n' : ''}>${escapeHtml(categoryLabel(c))}</option>`).join('');
 // Hardcoded selects in index.html (item dialog): refill so own types appear, keep/repair the value.
@@ -900,7 +902,7 @@ function renderStoreBar() {
   if (!storesOpen) return bar;
   const order = current ? storeOrder(current.order) : [];
   return `${bar}<div class="store-manager" id="store-manager"><form id="store-form" class="store-form" novalidate><input class="field-input" name="name" maxlength="40" placeholder="π.χ. Σουπερμάρκετ της γειτονιάς" aria-label="Όνομα καταστήματος"><button class="button button-quiet" type="submit">＋ Νέο κατάστημα</button></form>
-    ${current ? `<p class="field-hint">${escapeHtml(t('Σειρά διαδρόμων στο «{name}»: βάλε τα είδη προϊόντων με τη σειρά που περπατάς.', { name: current.name }))}</p><ol class="aisle-list">${order.map((category, index) => `<li class="aisle-row"><span class="aisle-number">${index + 1}</span><span class="aisle-name" data-no-i18n>${escapeHtml(categoryLabel(category))}</span><button class="icon-button" type="button" data-action="aisle-up" data-category="${escapeHtml(category)}" ${index === 0 ? 'disabled' : ''} aria-label="${escapeHtml(t('Πιο νωρίς: {name}', { name: typeName(category, t) }))}">↑</button><button class="icon-button" type="button" data-action="aisle-down" data-category="${escapeHtml(category)}" ${index === order.length - 1 ? 'disabled' : ''} aria-label="${escapeHtml(t('Πιο αργά: {name}', { name: typeName(category, t) }))}">↓</button></li>`).join('')}</ol>
+    ${current ? `<p class="field-hint">${escapeHtml(t('Σειρά διαδρόμων στο «{name}»: βάλε τα είδη προϊόντων με τη σειρά που περπατάς.', { name: current.name }))}</p><ol class="aisle-list">${order.map((category, index) => `<li class="aisle-row"><span class="aisle-number">${index + 1}</span><span class="aisle-name">${typeMark(category, 16)}</span><button class="icon-button" type="button" data-action="aisle-up" data-category="${escapeHtml(category)}" ${index === 0 ? 'disabled' : ''} aria-label="${escapeHtml(t('Πιο νωρίς: {name}', { name: typeName(category, t) }))}">↑</button><button class="icon-button" type="button" data-action="aisle-down" data-category="${escapeHtml(category)}" ${index === order.length - 1 ? 'disabled' : ''} aria-label="${escapeHtml(t('Πιο αργά: {name}', { name: typeName(category, t) }))}">↓</button></li>`).join('')}</ol>
     <details class="vm-settings" id="vm-settings"><summary>${escapeHtml(t('Barcode ζυγιζόμενων (20–29)'))}</summary><p class="field-hint">${escapeHtml(t('Οι ζυγαριές του καταστήματος τυπώνουν τιμή ή βάρος μέσα στον barcode. Με το «Αυτόματα» η εφαρμογή το καταλαβαίνει μόνη της.'))}</p><div class="vm-grid">${['20','21','22','23','24','25','26','27','28','29'].map((prefix) => `<label class="vm-row"><span data-no-i18n>${prefix}…</span><select class="field-input vm-mode" data-prefix="${prefix}" aria-label="${escapeHtml(t('Πρόθεμα {prefix}', { prefix }))}">${VM_MODES.map((mode) => `<option value="${mode}" ${(current.vm?.[prefix] || 'auto') === mode ? 'selected' : ''}>${escapeHtml(t({ auto: 'Αυτόματα', price: 'Τιμή', weight: 'Βάρος' }[mode]))}</option>`).join('')}</select></label>`).join('')}</div></details>
     <div class="settings-actions"><button class="button button-quiet" type="button" data-action="delete-store">${escapeHtml(t('Διαγραφή καταστήματος «{name}»', { name: current.name }))}</button></div>` : '<p class="field-hint">Διάλεξε ή φτιάξε ένα κατάστημα για να ορίσεις τη σειρά των διαδρόμων.</p>'}</div>`;
 }
@@ -909,7 +911,7 @@ function renderShoppingRows(pending, checked) {
   const store = activeStore();
   if (!store) return [...pending, ...checked].map(renderShoppingRow).join('');
   const groups = groupByStore(pending, store, state.items);
-  return `${groups.map((group) => `<div class="aisle-heading"><span>${escapeHtml(t('Διάδρομος {n}', { n: group.aisle }))}</span> ${escapeHtml(categoryLabel(group.category))}</div>${group.rows.map(renderShoppingRow).join('')}`).join('')}${checked.length ? `<div class="aisle-heading">${escapeHtml(t('Στο καλάθι'))}</div>${checked.map(renderShoppingRow).join('')}` : ''}`;
+  return `${groups.map((group) => `<div class="aisle-heading"><span>${escapeHtml(t('Διάδρομος {n}', { n: group.aisle }))}</span> ${typeMark(group.category, 16)}</div>${group.rows.map(renderShoppingRow).join('')}`).join('')}${checked.length ? `<div class="aisle-heading">${escapeHtml(t('Στο καλάθι'))}</div>${checked.map(renderShoppingRow).join('')}` : ''}`;
 }
 
 function renderShopping() {
@@ -4124,7 +4126,7 @@ const monthLabel = (month) => new Intl.DateTimeFormat(locale(), { month: 'long',
 
 function renderBars(rows, format) {
   const max = Math.max(...rows.map((row) => row.value), 1);
-  return `<div class="bar-list">${rows.map((row) => `<div class="bar-row"><span class="bar-label">${escapeHtml(row.label)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.max(3, Math.round((row.value / max) * 100))}%"></span></span><strong class="bar-value">${escapeHtml(format(row.value))}</strong></div>`).join('')}</div>`;
+  return `<div class="bar-list">${rows.map((row) => `<div class="bar-row"><span class="bar-label">${row.mark || escapeHtml(row.label)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.max(3, Math.round((row.value / max) * 100))}%"></span></span><strong class="bar-value">${escapeHtml(format(row.value))}</strong></div>`).join('')}</div>`;
 }
 
 // ---------- «🧾 Αποδείξεις»: saved receipts, newest first, by month ----------
@@ -4187,7 +4189,7 @@ function renderInsights() {
     <section class="panel settings-card" id="spending-card"><span class="stat-icon blue">€</span><h2>${escapeHtml(t('Αγορές ανά είδος προϊόντος'))}</h2>
       <p class="big-number" id="spending-total">${escapeHtml(money(spending.total))}</p>
       <p class="field-hint">${escapeHtml(t('{count} αγορές με τιμή · προηγούμενος μήνας: {prev}', { count: spending.count, prev: money(previous.total) }))}</p>${renderOwnCatNote(spending)}
-      ${spending.byCategory.length ? renderBars(mergeTypeRows(spending.byCategory).map((row) => ({ label: categoryLabel(row.category), value: row.total })), money) : '<p class="subtle-empty">Όταν τσεκάρεις κάτι ως αγορασμένο, γράψε την τιμή του (€) στη λίστα αγορών για να βλέπεις εδώ τα έξοδα.</p>'}</section>
+      ${spending.byCategory.length ? renderBars(mergeTypeRows(spending.byCategory).map((row) => ({ label: categoryLabel(row.category), mark: typeMark(row.category, 16), value: row.total })), money) : '<p class="subtle-empty">Όταν τσεκάρεις κάτι ως αγορασμένο, γράψε την τιμή του (€) στη λίστα αγορών για να βλέπεις εδώ τα έξοδα.</p>'}</section>
     <section class="panel settings-card" id="waste-card"><span class="stat-icon amber">🗑</span><h2>Σπατάλη τροφίμων</h2>
       <p class="big-number" id="waste-total">${waste.count}</p>
       <p class="field-hint">${escapeHtml(t(waste.count === 1 ? 'φορά που πετάχτηκε κάτι' : 'φορές που πετάχτηκε κάτι'))}</p>
@@ -4202,7 +4204,7 @@ let ptypeEdit = null; // id being renamed / given a new emoji
 const ptypes = () => customProductTypes(state.productTypes || []);
 const ptypeOf = (id) => ptypes().find((c) => c.id === id) || null;
 const BUILTIN_EN_NAMES = () => [t('Φρούτα & λαχανικά'), t('Κρέας & ψάρι'), t('Γαλακτοκομικά'), t('Ξηρά τρόφιμα'), t('Κατεψυγμένα'), t('Ροφήματα'), t('Καθαριότητα'), t('Άλλο')];
-const ptypeEmojiPicks = () => `<div class="ptype-emojis" role="group" aria-label="${escapeHtml(t('Διάλεξε εικονίδιο'))}">${PRODUCT_TYPE_EMOJIS.map((e) => `<button type="button" class="ptype-emoji" data-action="ptype-emoji" data-emoji="${escapeHtml(e)}" aria-label="${escapeHtml(t('Εικονίδιο {emoji}', { emoji: e }))}" data-no-i18n>${e}</button>`).join('')}</div>`;
+const ptypeEmojiPicks = () => `<div class="ptype-emojis" role="group" aria-label="${escapeHtml(t('Διάλεξε εικονίδιο'))}">${PRODUCT_TYPE_EMOJIS.map((e) => `<button type="button" class="ptype-emoji" data-action="ptype-emoji" data-emoji="${escapeHtml(e)}" aria-label="${escapeHtml(t('Εικονίδιο {emoji}', { emoji: e }))}" data-no-i18n>${iconSvg(e, 20)}</button>`).join('')}</div>`;
 function savePtypeForm(form) {
   const error = form.querySelector('.form-error');
   let rec;
@@ -4218,11 +4220,11 @@ function renderProductTypesCard() {
   const used = (id) => (state.items || []).filter((i) => i.category === id).length + (state.shopping || []).filter((r) => r.category === id).length;
   const row = (c) => (ptypeEdit === c.id
     ? `<li><form class="ptype-form" id="ptype-edit-form" novalidate><input type="hidden" name="typeId" value="${escapeHtml(c.id)}"><input class="field-input extras-emoji-input" name="emoji" maxlength="16" value="${escapeHtml(c.emoji || '')}" aria-label="${escapeHtml(t('Εικονίδιο'))}" data-no-i18n><input class="field-input" name="name" maxlength="40" value="${escapeHtml(c.name)}" aria-label="${escapeHtml(t('Όνομα είδους'))}" data-no-i18n><button class="button button-primary" type="submit">${escapeHtml(t('Αποθήκευση'))}</button><button class="button button-quiet" type="button" data-action="ptype-cancel">${escapeHtml(t('Άκυρο'))}</button>${ptypeEmojiPicks()}<p class="form-error" role="alert" hidden></p></form></li>`
-    : `<li><span class="product-name" data-no-i18n>${escapeHtml(`${c.emoji} ${c.name}`)}</span><span class="extras-cat-actions"><small class="field-hint" data-no-i18n>${escapeHtml(used(c.id) === 1 ? t('1 προϊόν') : t('{count} προϊόντα', { count: used(c.id) }))}</small><button class="icon-button" type="button" data-action="ptype-edit" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('Αλλαγή ονόματος ή εικονιδίου: {name}', { name: c.name }))}">✎</button><button class="icon-button" type="button" data-action="ptype-delete" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('Διαγραφή: {name}', { name: c.name }))}">🗑️</button></span></li>`);
-  const builtins = allProductTypes([]).map((c) => categoryLabel(c)).join(' · ');
-  return `<section class="panel settings-card" id="product-types-card"><span class="stat-icon">🧺</span><h2>${escapeHtml(t('Είδη προϊόντων'))}</h2>
+    : `<li><span class="product-name ptype-name">${iconSvg(c.emoji || PRODUCT_TYPE_DEFAULT_EMOJI, 18)} <span data-no-i18n>${escapeHtml(c.name)}</span></span><span class="extras-cat-actions"><small class="field-hint" data-no-i18n>${escapeHtml(used(c.id) === 1 ? t('1 προϊόν') : t('{count} προϊόντα', { count: used(c.id) }))}</small><button class="icon-button" type="button" data-action="ptype-edit" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('Αλλαγή ονόματος ή εικονιδίου: {name}', { name: c.name }))}">✎</button><button class="icon-button" type="button" data-action="ptype-delete" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('Διαγραφή: {name}', { name: c.name }))}">🗑️</button></span></li>`);
+  const builtins = allProductTypes([]).map((c) => typeMark(c, 16)).join(' · ');
+  return `<section class="panel settings-card" id="product-types-card"><span class="stat-icon" aria-hidden="true">${iconSvg('🧺', 20)}</span><h2>${escapeHtml(t('Είδη προϊόντων'))}</h2>
     <p>${escapeHtml(t('Πρόσθεσε δικά σου είδη με το εικονίδιό τους (π.χ. 🐾 Κατοικίδια). Εμφανίζονται σε απόθεμα, λίστα αγορών, αποδείξεις, σειρά διαδρόμων και «Αγορές ανά είδος προϊόντος».'))}</p>
-    <p class="field-hint" id="ptype-builtins"><strong>${escapeHtml(t('Βασικά (μένουν πάντα):'))}</strong> <span data-no-i18n>${escapeHtml(builtins)}</span></p>
+    <p class="field-hint" id="ptype-builtins"><strong>${escapeHtml(t('Βασικά (μένουν πάντα):'))}</strong> <span class="ptype-builtins">${builtins}</span></p>
     ${own.length ? `<ul class="waste-top" id="ptype-list">${own.map(row).join('')}</ul>` : `<p class="subtle-empty" id="ptype-empty">${escapeHtml(t('Δεν έχεις ακόμα δικά σου είδη.'))}</p>`}
     <form class="ptype-form" id="ptype-form" novalidate><input class="field-input extras-emoji-input" name="emoji" id="ptype-emoji" maxlength="16" placeholder="${PRODUCT_TYPE_DEFAULT_EMOJI}" aria-label="${escapeHtml(t('Εικονίδιο'))}" data-no-i18n><input class="field-input" name="name" id="ptype-name" maxlength="40" placeholder="${escapeHtml(t('π.χ. Κατοικίδια'))}" aria-label="${escapeHtml(t('Όνομα είδους'))}" autocomplete="off"><button class="button button-primary" type="submit" id="ptype-add">${escapeHtml(t('＋ Προσθήκη'))}</button>${ptypeEmojiPicks()}<p class="form-error" role="alert" hidden></p></form>
     <p class="field-hint">${escapeHtml(t('Εικονίδιο: πάτα ένα από τα παραπάνω ή γράψε όποιο emoji θέλεις από το πληκτρολόγιο. Αν το αφήσεις κενό, διαλέγουμε ένα ταιριαστό. Αν σβήσεις ένα δικό σου είδος, τα προϊόντα του περνούν στο «Άλλο».'))}</p></section>`;
