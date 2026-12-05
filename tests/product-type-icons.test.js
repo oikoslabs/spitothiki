@@ -36,7 +36,8 @@ test('every built-in and palette product-type emoji has a v2 line icon (currentC
 });
 
 test('inventory, filters, aisles and product-type settings use typeIcon/typeMark, not raw typeEmoji', () => {
-  assert.match(app, /function typeIcon\(value, size = 20\) \{ return iconSvg\(typeEmoji\(value\), size\); \}/);
+  assert.match(app, /function typeGlyph\(emoji, size = 20\)/);
+  assert.match(app, /function typeIcon\(value, size = 20\) \{ return typeGlyph\(typeEmoji\(value\), size\); \}/);
   assert.match(app, /function typeMark\(value, size = 18\)/);
   const mini = app.slice(app.indexOf('function renderMiniProduct'), app.indexOf('function renderInventoryCard'));
   const inv = app.slice(app.indexOf('function renderInventoryCard'), app.indexOf('function renderExpiryPill') > app.indexOf('function renderInventoryCard') ? app.indexOf('function renderExpiryPill') : app.indexOf('function renderMiniProduct') + 2000);
@@ -52,8 +53,8 @@ test('inventory, filters, aisles and product-type settings use typeIcon/typeMark
   assert.match(app, /mark: typeMark\(row\.category, 16\)/);
   const card = app.slice(app.indexOf('const ptypeEmojiPicks'), app.indexOf('// ---------- v1.6.8'));
   assert.match(card, /typeMark\(c, 16\)/);
-  assert.match(card, /iconSvg\(e, 20\)/);
-  assert.match(card, /iconSvg\(c\.emoji \|\| PRODUCT_TYPE_DEFAULT_EMOJI, 18\)/);
+  assert.match(card, /typeGlyph\(e, 20\)/);
+  assert.match(card, /typeGlyph\(c\.emoji \|\| PRODUCT_TYPE_DEFAULT_EMOJI, 18\)/);
   assert.match(css, /\.type-icon \.ui-icon/);
   assert.match(css, /\.filter-row \.filter-chip \{ display: inline-flex/);
   // native <select> stays text (emoji + name); SVG cannot render in options
