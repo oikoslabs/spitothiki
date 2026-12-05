@@ -112,13 +112,13 @@ const steps = [
   ['dark mode toggle persists', async () => {
     await nav('settings');
     await tap('[data-action="set-theme"][data-theme="dark"]'); await wait();
-    const dark = await page.evaluate(() => document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor !== 'rgb(245, 246, 240)');
+    const dark = await page.evaluate(() => document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor !== 'rgb(245, 247, 241)');
     await page.reload({ waitUntil: 'networkidle0' });
     const kept = await page.evaluate(() => document.documentElement.dataset.theme === 'dark');
     await tap('[data-action="set-theme"][data-theme="auto"]'); await wait();
     const auto = await page.evaluate(() => !document.documentElement.dataset.theme);
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]); await wait();
-    const system = await page.evaluate(() => getComputedStyle(document.body).backgroundColor === 'rgb(18, 26, 22)');
+    const system = await page.evaluate(() => getComputedStyle(document.body).backgroundColor === 'rgb(14, 21, 18)');
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
     await nav('pantry');
     return dark && kept && auto && system;

@@ -18,7 +18,7 @@ test('Search Console HTML file is at the hosting root, exact bytes, and is deplo
   for (const pattern of hosting.ignore || []) {
     assert.ok(![NAME, '*.html', '**/*.html', 'google*.html'].includes(pattern), pattern);
   }
-  assert.doesNotMatch(NAME, /^(tiktok|facebook|instagram|telegram|viber|reddit|pinterest|sofisstore|play)$/i);
+  assert.doesNotMatch(NAME, /^(tiktok|facebook|instagram|telegram|viber|reddit|pinterest|sofisstore|play|pwastore)$/i);
 
   const sw = read('sw.js').toString('utf8');
   assert.doesNotMatch(sw, /googlec9f0399d122996a3/);

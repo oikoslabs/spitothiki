@@ -82,7 +82,18 @@ export function incomeTaxPlan(today) {
 }
 
 const withoutCountBy = ({ countBy, ...rest }) => rest; // eslint-disable-line no-unused-vars
+
+export const BILL_PAID_NEXT = '✓ Πληρώθηκε. Ο επόμενος ({date}) μπήκε στα προς πληρωμή';
+export const BILL_PAID_ONCE = '✓ Πληρώθηκε · στο Ιστορικό πληρωμένων';
+
+export function billPaidToast(next, formatDue) {
+  if (next?.due) return { key: BILL_PAID_NEXT, vars: { date: formatDue ? formatDue(next.due) : next.due } };
+  return { key: BILL_PAID_ONCE, vars: undefined };
+}
+
 // Marks a bill paid; a recurring one gets its next instance (once), with the same amount as a starting guess.
+// If that next due date is still in the past, keep stepping by the period until it is today or later
+// (instalment bills stop at the last instalment, even if that date is still past).
 export function payBill(bills = [], id, today, now = new Date().toISOString()) {
   const bill = bills.find((b) => b.id === id);
   if (!bill || bill.paid) return { bills, next: null };
@@ -91,10 +102,19 @@ export function payBill(bills = [], id, today, now = new Date().toISOString()) {
   let next = null;
   const lastOne = bill.installments && (bill.installment || 1) >= bill.installments;
   if (bill.period && !lastOne) {
-    const due = bill.installments ? nextInstallmentDue(bill.due, bill.period) : addMonths(bill.due, bill.period);
+    const stepDue = (due) => (bill.installments ? nextInstallmentDue(due, bill.period) : addMonths(due, bill.period));
+    let due = stepDue(bill.due);
+    let installment = (bill.installment || 1) + 1;
+    let steps = 1;
+    while (today && due < today && steps < 120) {
+      if (bill.installments && installment >= bill.installments) break;
+      due = stepDue(due);
+      if (bill.installments) installment += 1;
+      steps += 1;
+    }
     if (!bills.some((b) => (b.seriesId || b.id) === series && b.due === due)) {
       next = { ...withoutCountBy(bill), id: `${series}-${due}`, due, paid: false, paidAt: '', billingFrom: '', billingTo: '', seriesId: series, updatedAt: now,
-        ...(bill.installments ? { installment: (bill.installment || 1) + 1 } : {}) };
+        ...(bill.installments ? { installment } : {}) };
     }
   }
   return { bills: [...bills.map((b) => (b.id === id ? paid : b)), ...(next ? [next] : [])], next };

@@ -5,7 +5,7 @@
 // Fire-and-forget: never blocks the app, never shows an error; offline = try again on a later open.
 import { classifyStore, receiptClassifyText } from './receipt-store.js';
 export const STATS_URL = 'https://spitothiki-stats.cornerstore553.workers.dev/e';
-export const SOURCES = ['tiktok', 'facebook', 'instagram', 'telegram', 'viber', 'reddit', 'pinterest', 'sofisstore', 'play'];
+export const SOURCES = ['tiktok', 'facebook', 'instagram', 'telegram', 'viber', 'reddit', 'pinterest', 'sofisstore', 'play', 'pwastore'];
 export const SOURCE_WORDS = [...SOURCES, 'other', 'direct', 'existing'];
 export const EVENT_TYPES = ['visit', 'signup'];
 // v1.8.9: 'play' = opened from the Google Play app (Android, start address /?src=play).

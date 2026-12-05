@@ -16,7 +16,8 @@ import { applyDisplayPrefs, highContrast, setHighContrast, setTextSize, textSize
 import { RECURRING_INTERVALS, applyRecurring, createRecurring, dueFromSnapshot, expirySnapshot, parseVoiceItems } from './features.js';
 import { MEAL_SLOTS, copyPreviousWeek, createMeal, recipeFromMealDb, shiftDays, weekDays, weekShoppingNeeds, weekStart } from './mealplan.js';
 import { BUILTIN_RECIPES, RECIPE_CATS } from './recipes.js';
-import { BILL_ICONS, BILL_PERIODS, BILL_TYPES, applyAutoPay, autoPayFor, incomeTaxPlan, billCountInfo, billsMonthList, billsMonthSplit, scheduledDebits, billStats, billsDue, createBill, guessBillType, paidHistory, parseBillCode, unpaidBills, payBill, unpayBill } from './bills.js';
+import { BILL_ICONS, BILL_PERIODS, BILL_TYPES, applyAutoPay, autoPayFor, incomeTaxPlan, billCountInfo, billsMonthList, billsMonthSplit, scheduledDebits, billStats, billsDue, billPaidToast, createBill, guessBillType, paidHistory, parseBillCode, unpaidBills, payBill, unpayBill } from './bills.js';
+import { BILL_PAY_TOAST, canOfferBillPay, copyBillRf, officialPayPage, openOfficialPayPage } from './bill-pay.js';
 import { findDuplicateBill, isUtilityBill, parseBillText, readBillFile } from './bill-pdf.js';
 import { initDietUi, renderDietSection } from './diet-ui.js';
 import { SHARED, cleanName, memberNames, monthBalance, monthExpenses, payerOf, setPayer, settlementsFor } from './whopaid.js';
@@ -38,7 +39,8 @@ import { NOTICE_KEY as CAL_NOTICE_KEY, PERSON_ALL, RECUR_OPTIONS, buildIcs, cale
 import { createReceiptPdf, periodBoundsForMonth } from './receipt-pdf.js';
 import { GUIDE_SECTIONS, guideHeading, searchGuide, sectionForView } from './guide.js';
 import { PRODUCT_TYPE_DEFAULT_EMOJI, PRODUCT_TYPE_EMOJIS, allProductTypes, createProductType, customProductTypes, deleteProductType, effectiveType, isCustomTypeId, isProductType, mergeTypeRows, setProductTypes, suggestTypeEmoji, typeEmoji, typeLabel, typeName, upsertProductType, validType } from './product-types.js';
-import { BAR_KEY, BAR_MAX, BAR_OPTIONS, DEFAULT_BAR, barOption, moveBar, parseBar, toggleBar } from './bar.js';
+import { BAR_KEY, BAR_MAX, BAR_OPTIONS, DEFAULT_BAR, barActive, barOption, moveBar, parseBar, toggleBar } from './bar.js';
+import { iconSvg } from './icons.js';
 import { CHORE_SUGGESTIONS, choreDates, choreMembers, choreStatus, choreNotice, choresDueToday, choresSummary, createChore, historyCounts, lastDone, markDone, nextDue, sortChores, undoDone } from './chores.js';
 import { decryptBackup, decryptWithKey, deriveDeviceKey, encryptBackup, encryptWithKey, readBackup } from './backup-crypto.js';
 import { DRIVE_AUTO_KEY, DRIVE_ENABLED_KEY, DRIVE_HASH_KEY, DRIVE_LAST_KEY, autoBackupDue, createDriveClient, stateHash } from './gdrive.js';
@@ -52,10 +54,10 @@ import { addManualExpense, createManualExpense, guessManualCategory, manualCateg
 import { EXPENSE_CAT_DEFAULT_EMOJI, NO_CATEGORY, createExpenseCategory, deleteExpenseCategory, effectiveItemCategory, expenseCategories, expenseCategoryMonth, rememberedExpenseCategory, upsertExpenseCategory, visibleSpendRows } from './expense-cats.js';
 import { BACKUP_SNOOZE_KEY, LAST_BACKUP_KEY, backupReminderDue, dequeue, enqueue, hasData, loadQueue, saveQueue } from './offline.js';
 import { TRANSPORT_ICONS, TRANSPORT_TYPES, applyTransportRecurring, classifyReceipt, consumptionFor, createTransport, createTransportRecurring, fuelStats, mergeAadePhoto, pricePerLiter, transportMonth } from './transport.js';
-import { EXTRA_DEFAULT_EMOJI, EXTRA_SUGGESTIONS, LEGACY_EXTRA_CATEGORIES, createExtra, createExtraCategory, deleteExtraCategory, extraCategories, findExtraCategory, suggestEmoji, extrasMonth, extrasSummary, lastUnitPrice, quickExtra, setExtraQty, unitPrice } from './extras.js';
+import { EXTRA_DEFAULT_EMOJI, EXTRA_SUGGESTIONS, LEGACY_EXTRA_CATEGORIES, createExtra, createExtraCategory, deleteExtraCategory, extraCategories, findExtraCategory, suggestEmoji, cleanEmoji, EXTRA_EMOJI_GROUPS, extrasMonth, extrasSummary, lastUnitPrice, quickExtra, setExtraQty, unitPrice } from './extras.js';
 import { getLang, locale, setLang, t, translateDom, untranslatedGreek } from './i18n.js';
 import { daysUntil, escapeHtml, expiryLabel, formatDate, localDateKey, readKey, writeKey } from './format.js';
-import { THEME_KEY, applyTheme, currentTheme } from './theme.js';
+import { THEME_KEY, applyTheme, currentTheme, setTrueBlack, trueBlack } from './theme.js';
 import { initSource, sourceSignup, reportScan, applyOwnerTestStatus } from './source.js';
 import { isOwnerEmail } from './owner.js';
 import { TESTER_KEY, TWA_SESSION_KEY, isAndroid, isPlayApp, showTesterCard, TESTER_GROUP_URL, TESTER_PLAY_URL } from './tester-card.js';
@@ -101,7 +103,7 @@ let toastTimer;
 let confirmAction = null;
 
 
-function showToast(message, { undo = null, scan = false } = {}) {
+function showToast(message, { undo = null, scan = false, ms } = {}) {
   toast.textContent = t(message);
   toastUndo = undo;
   if (scan) { // v1.9.0: «Σκάναρε τώρα» button (opens the scanner)
@@ -117,7 +119,7 @@ function showToast(message, { undo = null, scan = false } = {}) {
   toast.classList.toggle('has-undo', Boolean(undo || scan));
   toast.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.classList.remove('is-visible'); toastUndo = null; }, undo || scan ? 8000 : 2600);
+  toastTimer = setTimeout(() => { toast.classList.remove('is-visible'); toastUndo = null; }, undo || scan ? 8000 : (ms ?? 2600));
 }
 let toastUndo = null;
 // Reversible delete: do it at once and offer «Αναίρεση» in the toast (only the lists that changed are restored).
@@ -228,6 +230,15 @@ function pendingLabel(count) {
 }
 
 const SECTION_LABELS = { overview: 'Σπιτοθήκη', pantry: 'Το απόθεμά μου', shopping: 'Λίστα αγορών', cart: 'Καλάθι στο κατάστημα', cook: 'Μαγείρεμα & γεύματα', bills: 'Λογαριασμοί', transport: 'Μετακινήσεις', extras: 'Μικροέξοδα', chores: 'Δουλειές σπιτιού', calendar: 'Ημερολόγιο', insights: 'Σύνολο εξόδων', receipts: 'Αποδείξεις', settings: 'Ρυθμίσεις', guide: 'Οδηγός' };
+// Bottom bar: soft pill on the entry that matches the open screen (or the open menu / «Κινήσεις» sheet).
+function updateQuickBarActive() {
+  const bar = document.querySelector('.quick-bar'); if (!bar) return;
+  const sheet = document.querySelector('#menu-sheet')?.open ? 'menu' : document.querySelector('#quick-sheet')?.open ? 'quick' : '';
+  const itemId = (el) => (el.dataset.view ? `view:${el.dataset.view}` : el.dataset.quick || (el.classList.contains('quick-bar-menu') ? 'menu' : ''));
+  const items = [...bar.querySelectorAll('.quick-bar-item')];
+  const active = new Set(barActive(items.map(itemId).filter((id) => id && id !== 'menu'), activeView, sheet));
+  for (const el of items) { const on = active.has(itemId(el)); el.classList.toggle('is-active', on); if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
+}
 function setActiveNavigation() {
   document.body.dataset.screen = activeView;
   const current = document.querySelector('#current-section');
@@ -240,6 +251,7 @@ function setActiveNavigation() {
       else button.removeAttribute('aria-current');
     }
   });
+  updateQuickBarActive();
 }
 
 // Collapsible panels (<details class="collapsible" id>) stay open across re-renders once the user opens them.
@@ -269,7 +281,7 @@ const QUICK_ACTIONS = [
   { id: 'cook', icon: '🍳', label: 'Τι να μαγειρέψω;', hint: 'Ιδέες με ό,τι λήγει πρώτο' },
   { id: 'calendar', icon: '📅', label: 'Ημερολόγιο', hint: 'Λήξεις, λογαριασμοί και γεγονότα' }
 ];
-const renderQuickActions = (ids) => QUICK_ACTIONS.filter((a) => !ids || ids.includes(a.id)).map((a) => `<button class="quick-action" type="button" data-action="quick" data-quick="${a.id}"><span class="quick-action-icon" aria-hidden="true">${a.icon}</span><span><strong>${escapeHtml(t(a.label))}</strong><small>${escapeHtml(t(a.hint))}</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
+const renderQuickActions = (ids) => QUICK_ACTIONS.filter((a) => !ids || ids.includes(a.id)).map((a) => `<button class="quick-action" type="button" data-action="quick" data-quick="${a.id}"><span class="quick-action-icon" aria-hidden="true">${iconSvg(a.icon, 22)}</span><span><strong>${escapeHtml(t(a.label))}</strong><small>${escapeHtml(t(a.hint))}</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
 // v1.6.2: user-chosen bottom bar (device-local).
 const barIds = () => { try { return parseBar(localStorage.getItem(BAR_KEY)); } catch { return [...DEFAULT_BAR]; } };
 function saveBar(ids) { try { if (JSON.stringify(ids) === JSON.stringify(DEFAULT_BAR)) localStorage.removeItem(BAR_KEY); else localStorage.setItem(BAR_KEY, JSON.stringify(ids)); } catch {} renderQuickBar(); }
@@ -280,9 +292,10 @@ function renderQuickBar() {
   // v1.6.5: labels are written in Greek (the source language) and translated by translateDom, like the rest of the static UI.
   // Writing t(label) here froze the bar in the language it was first drawn in (e.g. English browser → English bar after choosing Ελληνικά).
   bar.innerHTML = ids.map((id) => { const o = barOption(id); const attrs = id.startsWith('view:') ? `data-view="${id.slice(5)}"` : `data-action="quick" data-quick="${id}"${id === 'all' ? ' aria-haspopup="dialog"' : ''}`;
-    return `<button class="quick-bar-item${id === 'all' ? ' quick-bar-more' : ''}" type="button" ${attrs}><span class="nav-icon" aria-hidden="true">${o.icon}</span><span>${escapeHtml(o.label)}</span></button>`; }).join('')
-    + '<button class="quick-bar-item quick-bar-menu" type="button" data-action="open-menu" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">☰</span><span>Μενού</span></button>';
+    return `<button class="quick-bar-item${id === 'all' ? ' quick-bar-more' : ''}" type="button" ${attrs}><span class="nav-icon" aria-hidden="true">${iconSvg(o.icon)}</span><span>${escapeHtml(o.label)}</span></button>`; }).join('')
+    + '<button class="quick-bar-item quick-bar-menu" type="button" data-action="open-menu" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">' + iconSvg('☰') + '</span><span>Μενού</span></button>';
   translateDom(bar);
+  updateQuickBarActive();
 }
 function renderBarCard() {
   const ids = barIds(); const rest = BAR_OPTIONS.filter((o) => !ids.includes(o.id)); const full = ids.length >= BAR_MAX;
@@ -714,13 +727,13 @@ function saveHome(ids, guide = homeState().guide, insights = homeState().insight
 }
 function renderHomeGuide() {
   if (!homeState().guide) return '';
-  return `<button class="home-guide-link" type="button" data-action="open-guide" data-section="start" id="home-guide"><span aria-hidden="true">📖</span> ${escapeHtml(t('Οδηγός χρήσης'))}</button>`;
+  return `<button class="home-guide-link" type="button" data-action="open-guide" data-section="start" id="home-guide"><span aria-hidden="true">${iconSvg('📖', 20)}</span> ${escapeHtml(t('Οδηγός χρήσης'))}</button>`;
 }
 function renderHomePrimary() {
   const ids = homeIds();
   if (!ids.length) return `<section class="home-primary home-primary-empty" id="home-quick" aria-labelledby="home-primary-title"><h2 class="visually-hidden" id="home-primary-title">${escapeHtml(t('Βασικές κινήσεις'))}</h2><p class="field-hint">${escapeHtml(t('Δεν έχεις διαλέξει συντομεύσεις για την αρχική. Όλες οι λειτουργίες είναι στα «Περισσότερα» και στο μενού.'))} <button class="text-button" type="button" data-view="settings" data-focus="home-card">${escapeHtml(t('Διάλεξε στις Ρυθμίσεις'))}</button></p></section>`;
   return `<section class="home-primary" id="home-quick" aria-labelledby="home-primary-title"><h2 class="visually-hidden" id="home-primary-title">${escapeHtml(t('Βασικές κινήσεις'))}</h2>
-    <div class="home-primary-grid${ids.length > 3 ? ' is-many' : ''}">${ids.map(homeAction).filter(Boolean).map((a) => `<button class="quick-action home-primary-action" type="button" data-action="quick" data-quick="${a.id}" id="home-primary-${a.id}"><span class="quick-action-icon" aria-hidden="true">${a.icon}</span><span class="home-primary-text"><strong>${escapeHtml(t(a.label))}</strong><small>${escapeHtml(t(a.hint))}</small></span></button>`).join('')}</div></section>`;
+    <div class="home-primary-grid${ids.length > 3 ? ' is-many' : ''}">${ids.map(homeAction).filter(Boolean).map((a) => `<button class="quick-action home-primary-action" type="button" data-action="quick" data-quick="${a.id}" id="home-primary-${a.id}"><span class="quick-action-icon" aria-hidden="true">${iconSvg(a.icon, 24)}</span><span class="home-primary-text"><strong>${escapeHtml(t(a.label))}</strong><small>${escapeHtml(t(a.hint))}</small></span></button>`).join('')}</div></section>`;
 }
 function renderHomeMore() {
   const chosen = new Set(homeIds());
@@ -920,6 +933,7 @@ function renderSettings() {
     <div class="settings-grid"><section class="panel settings-card" id="privacy"><span class="stat-icon">🔒</span><h2>Απόρρητο πρώτα</h2><p>Τα δεδομένα σου μένουν στη συσκευή σου και η εφαρμογή δουλεύει και χωρίς internet. Δεν υπάρχουν διαφημίσεις.</p><details class="privacy-details" id="privacy-details"><summary>Τι ακριβώς αποθηκεύεται και πού</summary><ul class="privacy-list"><li>Στη συσκευή σου: απόθεμα, λίστες, έξοδα, λογαριασμοί, μετακινήσεις, πρόγραμμα διατροφής και ρυθμίσεις. Δεν φεύγουν από εκεί αν δεν συνδεθείς.</li><li>Αν συνδεθείς: τα ίδια δεδομένα συγχρονίζονται στο Firebase (Google) και τα βλέπουν μόνο τα μέλη του νοικοκυριού σου. Μπορείς να αποσυνδεθείς ή να τα διαγράψεις όποτε θες.</li><li>Αποδείξεις με QR: ο σύνδεσμος της απόδειξης περνά από έναν μικρό διακομιστή μας (Cloudflare) μόνο για να διαβαστεί, όταν ο πάροχος δεν επιτρέπει απευθείας ανάγνωση. Δεν κρατάμε τα είδη, τα ποσά ή τη διεύθυνση IP σου, μόνο ανώνυμη μέτρηση (π.χ. «σούπερ μάρκετ, επιτυχία»), και όταν η απόδειξη διαβάζεται στη συσκευή σου (QR της ΑΑΔΕ, φωτογραφία ή απευθείας σύνδεση).</li><li>Φωτογραφίες και PDF (αποδείξεις, λογαριασμοί, πρόγραμμα διατροφής) διαβάζονται μέσα στο κινητό σου και δεν ανεβαίνουν πουθενά.</li><li>Barcode: στέλνεται μόνο ο αριθμός στο Open Food Facts. Οι βασικές συνταγές είναι μέσα στην εφαρμογή. Αν ψάξεις νέα συνταγή, στέλνεται μόνο η λέξη αναζήτησης στο TheMealDB. Ειδοποιήσεις με κλειστή εφαρμογή: ο διακομιστής μας (Cloudflare) κρατά μόνο τις ημερομηνίες υπενθύμισης, όχι ονόματα, ποσά ή προϊόντα.</li><li>Δεν υπάρχουν διαφημίσεις ούτε cookies παρακολούθησης. Χρησιμοποιούμε μόνο το ανώνυμο Cloudflare Web Analytics (χωρίς cookies) για να ξέρουμε πόσοι μπαίνουν και αν η εφαρμογή είναι γρήγορη.</li><li>Μετράμε ανώνυμα από ποια σελίδα ήρθες (π.χ. TikTok, Facebook), μόνο ως συνολικό αριθμό. Χωρίς προσωπικά στοιχεία και χωρίς να δίνουμε τίποτα σε τρίτους.</li><li>Η εφαρμογή φτιάχνεται από έναν άνθρωπο με τη βοήθεια AI. Εγώ αποφασίζω τι κάνει, τη δοκιμάζω καθημερινά και διορθώνω ό,τι βρεθεί. Η πρόσβαση στα δεδομένα ελέγχεται από κανόνες ασφαλείας και ο καθένας βλέπει μόνο τα δικά του.</li></ul></details><p class="privacy-policy-link" id="privacy-policy-link"><a href="./privacy.html" target="_blank" rel="noopener">Πλήρης πολιτική απορρήτου</a> · <a href="mailto:oikoslabs.apps@gmail.com" data-no-i18n>oikoslabs.apps@gmail.com</a></p><div class="privacy-note">Αν δεν έχεις συνδεθεί και καθαρίσεις τα δεδομένα του browser ή αλλάξεις συσκευή, χρησιμοποίησε αντίγραφο ασφαλείας.</div></section>
     ${renderSyncCard()}
     <section class="panel settings-card"><span class="stat-icon">◐</span><h2>Εμφάνιση</h2><p>Θέμα, μέγεθος γραμμάτων και αντίθεση. Ισχύουν σε όλη την εφαρμογή, σε αυτή τη συσκευή.</p><div class="theme-options" role="group" aria-label="Θέμα">${[['auto', 'Αυτόματο'], ['light', 'Φωτεινό'], ['dark', 'Σκούρο']].map(([value, label]) => `<button type="button" class="filter-chip ${currentTheme() === value ? 'is-active' : ''}" data-action="set-theme" data-theme="${value}" aria-pressed="${currentTheme() === value}">${label}</button>`).join('')}</div>
+      <label class="switch-row" for="true-black"><span class="switch-text"><strong>Καθαρό μαύρο (AMOLED)</strong><small>Εντελώς μαύρο φόντο στο σκούρο θέμα</small></span><input type="checkbox" role="switch" class="switch-input" id="true-black" ${trueBlack() ? 'checked' : ''}><span class="switch-track" aria-hidden="true"></span></label>
       <h3 class="settings-sub" id="text-size-label">Μέγεθος γραμμάτων</h3><div class="theme-options size-options" role="group" aria-labelledby="text-size-label">${[['normal', 'Κανονικά'], ['large', 'Μεγάλα'], ['xlarge', 'Πολύ μεγάλα']].map(([value, label]) => `<button type="button" class="filter-chip ${textSize() === value ? 'is-active' : ''}" data-action="set-text-size" data-size="${value}" aria-pressed="${textSize() === value}">${label}</button>`).join('')}</div>
       <label class="check-row"><input type="checkbox" id="high-contrast" ${highContrast() ? 'checked' : ''}> <span>Υψηλή αντίθεση (πιο έντονα γράμματα και περιγράμματα)</span></label></section>
     ${renderHomeCard()}${renderBarCard()}${renderLanguageCard()}
@@ -3611,10 +3625,45 @@ function renderExtrasSuggestions() {
 // Typing an item once (name + price) records it today and turns it into a quick button.
 function renderExtrasNewForm(first) {
   return `<form class="extras-new" id="extras-new-form" novalidate><label class="field-label" for="extras-new-name">${escapeHtml(t(first ? 'Το πρώτο σου κουμπί' : '＋ Νέο κουμπί'))}</label>
-    <div class="extras-new-row"><input class="field-input extras-emoji-input" id="extras-new-emoji" name="emoji" maxlength="16" placeholder="${EXTRA_DEFAULT_EMOJI}" aria-label="${escapeHtml(t('Εικονίδιο (προαιρετικό)'))}"><input class="field-input" id="extras-new-name" name="name" maxlength="40" placeholder="${escapeHtml(t('π.χ. Φρέντο'))}" aria-label="${escapeHtml(t('Τι αγόρασες;'))}" autocomplete="off"><input class="field-input" id="extras-new-amount" name="amount" type="number" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="€" aria-label="${escapeHtml(t('Ποσό (€)'))}"><button class="button button-primary" type="submit" id="extras-new-save">${escapeHtml(t('Καταχώριση'))}</button></div>
+    <div class="extras-new-row">${emojiPickButton('extras-new-emoji')}<input class="field-input" id="extras-new-name" name="name" maxlength="40" placeholder="${escapeHtml(t('π.χ. Φρέντο'))}" aria-label="${escapeHtml(t('Τι αγόρασες;'))}" autocomplete="off"><input class="field-input" id="extras-new-amount" name="amount" type="number" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="€" aria-label="${escapeHtml(t('Ποσό (€)'))}"><button class="button button-primary" type="submit" id="extras-new-save">${escapeHtml(t('Καταχώριση'))}</button>${emojiPickerPanel('extras-new-emoji')}</div>
     <p class="field-hint">${escapeHtml(t('Καταχωρείται σήμερα και γίνεται κουμπί· την επόμενη φορά αρκεί ένα πάτημα.'))}</p>
     <p class="form-error" id="extras-new-error" role="alert" hidden></p></form>`;
 }
+
+function emojiPickButton(inputId, value = '') {
+  const shown = value || EXTRA_DEFAULT_EMOJI;
+  return `<button type="button" class="emoji-pick-btn" data-action="emoji-pick-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="${escapeHtml(inputId)}-picker" aria-label="${escapeHtml(t('Εικονίδιο (προαιρετικό)'))}" title="${escapeHtml(t('Διάλεξε εικονίδιο'))}"><span class="emoji-pick-preview" aria-hidden="true">${escapeHtml(shown)}</span></button>
+    <input class="extras-emoji-input visually-hidden" id="${escapeHtml(inputId)}" name="emoji" maxlength="16" value="${escapeHtml(value)}" placeholder="${EXTRA_DEFAULT_EMOJI}" data-emoji-manual="${value ? '1' : ''}" tabindex="-1" autocomplete="off">`;
+}
+function emojiPickerPanel(inputId) {
+  const groups = EXTRA_EMOJI_GROUPS.map((g) => `<div class="emoji-picker-group"><h3 class="emoji-picker-label">${escapeHtml(t(g.label))}</h3><div class="emoji-picker-grid" role="group" aria-label="${escapeHtml(t(g.label))}">${g.emojis.map((e) => `<button type="button" class="emoji-pick-choice" data-action="emoji-pick" data-emoji="${escapeHtml(e)}" aria-label="${escapeHtml(t('Εικονίδιο {emoji}', { emoji: e }))}" data-no-i18n>${e}</button>`).join('')}</div></div>`).join('');
+  return `<div class="emoji-picker" id="${escapeHtml(inputId)}-picker" hidden role="dialog" aria-label="${escapeHtml(t('Διάλεξε εικονίδιο'))}">
+      ${groups}
+      <div class="emoji-picker-custom"><label class="field-label" for="${escapeHtml(inputId)}-custom">${escapeHtml(t('Άλλο emoji'))}</label><input class="field-input" id="${escapeHtml(inputId)}-custom" maxlength="16" autocomplete="off" inputmode="text" data-emoji-custom="${escapeHtml(inputId)}" placeholder="${escapeHtml(t('Γράψε ή επικόλλησε ένα emoji'))}" aria-label="${escapeHtml(t('Άλλο emoji'))}"></div>
+    </div>`;
+}
+function closeEmojiPickers(except) {
+  document.querySelectorAll('.emoji-picker').forEach((p) => {
+    if (p === except) return;
+    p.hidden = true;
+    document.querySelector(`[aria-controls="${p.id}"]`)?.setAttribute('aria-expanded', 'false');
+  });
+}
+function setEmojiPreview(input, emoji, manual) {
+  if (!input) return;
+  if (manual) { input.value = emoji; input.dataset.emojiManual = '1'; }
+  else { input.value = ''; delete input.dataset.emojiManual; }
+  const preview = input.form?.querySelector('.emoji-pick-preview');
+  if (preview) preview.textContent = emoji || input.placeholder || EXTRA_DEFAULT_EMOJI;
+  input.placeholder = emoji || EXTRA_DEFAULT_EMOJI;
+}
+function syncExtrasEmojiFromName(nameInput) {
+  const input = nameInput?.form?.elements?.emoji;
+  if (!input || input.dataset.emojiManual === '1') return;
+  const suggested = suggestEmoji(nameInput.value) || EXTRA_DEFAULT_EMOJI;
+  setEmojiPreview(input, suggested, false);
+}
+
 function saveExtrasNew(form) {
   const error = document.querySelector('#extras-new-error');
   const name = form.elements.name.value;
@@ -3655,7 +3704,7 @@ function renderExtrasCategories() {
   const cats = extraCats();
   if (!cats.length) return '';
   const row = (c) => (extrasCatEdit === c.id
-    ? `<li><form class="extras-cat-form" id="extras-cat-edit-form" novalidate><input type="hidden" name="catId" value="${escapeHtml(c.id)}"><input class="field-input extras-emoji-input" name="emoji" maxlength="16" value="${escapeHtml(c.emoji)}" aria-label="${escapeHtml(t('Εικονίδιο (προαιρετικό)'))}"><input class="field-input" name="name" maxlength="40" value="${escapeHtml(extraCatLabel(c))}" aria-label="${escapeHtml(t('Όνομα κατηγορίας'))}" data-no-i18n><button class="button button-primary" type="submit">${escapeHtml(t('Αποθήκευση'))}</button><button class="button button-quiet" type="button" data-action="extras-cat-cancel">${escapeHtml(t('Άκυρο'))}</button></form></li>`
+    ? `<li><form class="extras-cat-form" id="extras-cat-edit-form" novalidate><input type="hidden" name="catId" value="${escapeHtml(c.id)}">${emojiPickButton('extras-cat-emoji', c.emoji || '')}<input class="field-input" name="name" maxlength="40" value="${escapeHtml(extraCatLabel(c))}" aria-label="${escapeHtml(t('Όνομα κατηγορίας'))}" data-no-i18n><button class="button button-primary" type="submit">${escapeHtml(t('Αποθήκευση'))}</button><button class="button button-quiet" type="button" data-action="extras-cat-cancel">${escapeHtml(t('Άκυρο'))}</button>${emojiPickerPanel('extras-cat-emoji')}</form></li>`
     : `<li><span class="product-name">${escapeHtml(c.emoji || EXTRA_DEFAULT_EMOJI)} ${escapeHtml(extraCatLabel(c))}</span><span class="extras-cat-actions"><button class="icon-button" type="button" data-action="extras-cat-edit" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('Μετονομασία'))}">✎</button><button class="icon-button" type="button" data-action="extras-cat-delete" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('Διαγραφή'))}">🗑️</button></span></li>`);
   return `<details class="panel collapsible extras-cats" id="extras-categories" ${extrasCatEdit || openPanels.has('extras-categories') ? 'open' : ''}><summary><h2>${escapeHtml(t('Τα κουμπιά μου'))}</h2><span class="field-hint">${escapeHtml(t('Μετονόμασε ή αφαίρεσε κουμπιά. Τα πιο συχνά μπαίνουν πρώτα.'))}</span></summary>
     <ul class="waste-top" id="extras-cat-list">${cats.map(row).join('')}</ul>
@@ -3780,14 +3829,37 @@ function billDueLabel(bill) {
   return t('Λήγει σε {days} ημέρες ({date})', { days, date: formatDate(bill.due) });
 }
 
+
+// Copy the saved RF locally and, when the provider has a verified official page, open that page.
+// The RF is never put in the URL and is never sent to logs or stats.
+
+function highlightNewBill(id) {
+  if (!id) return;
+  requestAnimationFrame(() => {
+    const card = document.querySelector(`[data-bill="${CSS.escape(id)}"]`);
+    if (!card) return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    card.classList.add('is-new');
+    setTimeout(() => card.classList.remove('is-new'), 2000);
+  });
+}
+
+function startBillRfPay(bill, mount) {
+  openOfficialPayPage(officialPayPage(bill?.name));
+  copyBillRf(bill, { document, mount }).then((result) => {
+    if (result.ok) showToast(BILL_PAY_TOAST, { ms: 5200 });
+  });
+}
+
 function renderBillRow(bill) {
   const today = localDateKey();
   const state_ = bill.paid ? 'paid' : bill.autoPay ? 'debit' : bill.due < today ? 'overdue' : billsDue([bill], today).length ? 'soon' : 'later';
   return `<article class="product-card bill-row is-${state_}" data-bill="${escapeHtml(bill.id)}"><span class="product-emoji" aria-hidden="true">${BILL_ICONS[bill.type] || '📄'}</span>
     <div class="bill-main"><h3 class="product-name"><span data-no-i18n>${escapeHtml(bill.name)}</span>${bill.autoPay ? ` <span class="bill-badge">${escapeHtml(t('🏦 Πάγια εντολή'))}</span>` : ''}</h3><p class="bill-meta"><span class="bill-due">${escapeHtml(billDueLabel(bill))}</span>${bill.period ? ` · <span>${escapeHtml(t(BILL_PERIOD_LABELS[bill.period]))}</span>` : ''}${bill.installments ? ` · <span class="bill-installment">${escapeHtml(t('δόση {n} από {total}', { n: bill.installment || 1, total: bill.installments }))}</span>` : ''}${bill.billingFrom && bill.billingTo ? ` · <span class="bill-billing">${escapeHtml(t('περίοδος {from} – {to}', { from: formatDate(bill.billingFrom), to: formatDate(bill.billingTo) }))}</span>` : ''}${bill.reference ? ` · <code class="bill-ref" data-no-i18n>${escapeHtml(bill.reference)}</code>` : ''}</p></div>
     <strong class="bill-amount">${escapeHtml(money(bill.amount))}</strong>
-    <div class="bill-actions">${bill.autoPay && !bill.paid ? '' : bill.paid ? `<button class="button button-quiet" type="button" data-action="bill-unpay" data-id="${escapeHtml(bill.id)}">Αναίρεση</button>` : `<button class="button button-primary" type="button" data-action="bill-pay" data-id="${escapeHtml(bill.id)}">✓ Πληρώθηκε</button>`}
-    ${bill.reference ? `<button class="icon-button" type="button" data-action="bill-copy" data-id="${escapeHtml(bill.id)}" aria-label="${escapeHtml(t('Αντιγραφή κωδικού {name}', { name: bill.name }))}">📋</button>` : ''}
+    <div class="bill-actions">${canOfferBillPay(bill) ? `<button class="button button-quiet bill-rf-pay" type="button" data-action="bill-rf-pay" data-id="${escapeHtml(bill.id)}" data-no-i18n>${escapeHtml(getLang() === 'en' ? 'Pay' : 'Πλήρωσε')}</button>` : ''}${bill.autoPay && !bill.paid ? '' : bill.paid ? `<button class="button button-quiet" type="button" data-action="bill-unpay" data-id="${escapeHtml(bill.id)}">Αναίρεση</button>` : `<button class="button button-primary" type="button" data-action="bill-pay" data-id="${escapeHtml(bill.id)}">✓ Πληρώθηκε</button>`}
+    ${bill.reference ? `<button class="icon-button" type="button" data-action="bill-copy" data-id="${escapeHtml(bill.id)}" aria-label="${escapeHtml(t('Αντιγραφή κωδικού {name}', { name: bill.name }))}" title="${escapeHtml(t('Αντιγραφή'))}">📋</button>` : ''}
     <button class="icon-button" type="button" data-action="bill-edit" data-id="${escapeHtml(bill.id)}" aria-label="${escapeHtml(t('Επεξεργασία {name}', { name: bill.name }))}">✎</button><button class="icon-button" type="button" data-action="bill-delete" data-id="${escapeHtml(bill.id)}" aria-label="${escapeHtml(t('Διαγραφή {name}', { name: bill.name }))}">🗑️</button></div></article>`;
 }
 
@@ -4635,6 +4707,22 @@ function handleAction(button) {
   else if (action === 'extras-last-edit' || action === 'extras-edit') { const e = (state.extras || []).find((x) => x.id === (action === 'extras-edit' ? id : extrasLast)); if (e) { closeExtrasHistory(); extrasDraft = { ...e }; extrasLast = null; renderApp(); requestAnimationFrame(() => { document.querySelector('#extras-add')?.scrollIntoView({ block: 'center' }); const el = document.querySelector('#extras-amount'); el?.focus(); el?.select?.(); }); } }
   else if (action === 'extras-cancel') { extrasDraft = null; renderApp(); }
   else if (action === 'extras-delete') undoable('Το μικροέξοδο διαγράφηκε.', () => { state.extras = (state.extras || []).filter((e) => e.id !== id); if (extrasLast === id) extrasLast = null; if (persist()) { renderApp(); if (extrasHistoryDialog()?.open) renderExtrasHistory(); } });
+  else if (action === 'emoji-pick-open') {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    if (!panel) return;
+    const opening = panel.hidden;
+    closeEmojiPickers(opening ? panel : null);
+    panel.hidden = !opening;
+    button.setAttribute('aria-expanded', String(opening));
+    if (opening) { requestAnimationFrame(() => panel.scrollIntoView({ block: 'nearest' })); }
+  }
+  else if (action === 'emoji-pick') {
+    const form = button.form || button.closest('form');
+    const input = form?.elements?.emoji;
+    setEmojiPreview(input, button.dataset.emoji, true);
+    closeEmojiPickers();
+    form?.elements?.name?.focus?.();
+  }
   else if (action === 'extras-cat-edit') { extrasCatEdit = id; renderApp(); document.querySelector('#extras-cat-edit-form input[name="name"]')?.focus(); }
   else if (action === 'extras-cat-cancel') { extrasCatEdit = null; renderApp(); }
   else if (action === 'extras-cat-delete') undoable('Το κουμπί αφαιρέθηκε. Τα έξοδά του μένουν στο ιστορικό.', () => { state.extraCategories = deleteExtraCategory(state.extraCategories || [], id); if (extrasAsk === id) extrasAsk = null; if (persist()) renderApp(); });
@@ -4656,11 +4744,21 @@ function handleAction(button) {
   else if (action === 'bill-pay') {
     const { bills, next } = payBill(state.bills || [], id, localDateKey());
     state.bills = bills;
-    if (persist()) { renderApp(); scheduleBackgroundSnapshot(); showToast(next ? t('Πληρώθηκε. Επόμενος: {date}', { date: formatDate(next.due) }) : 'Σημειώθηκε ως πληρωμένος.'); }
+    if (persist()) {
+      renderApp();
+      scheduleBackgroundSnapshot();
+      const msg = billPaidToast(next, formatDate);
+      showToast(t(msg.key, msg.vars), { ms: 6500 });
+      highlightNewBill(next?.id);
+    }
   } else if (action === 'bill-unpay') { state.bills = unpayBill(state.bills || [], id); if (persist()) { renderApp(); scheduleBackgroundSnapshot(); } }
   else if (action === 'bill-copy') {
     const bill = (state.bills || []).find((entry) => entry.id === id);
     navigator.clipboard?.writeText(bill?.reference || '').then(() => showToast('Ο κωδικός πληρωμής αντιγράφηκε.'), () => showToast(bill?.reference || ''));
+  } else if (action === 'bill-rf-pay') {
+    const bill = (state.bills || []).find((entry) => entry.id === id);
+    if (!canOfferBillPay(bill)) return;
+    startBillRfPay(bill, button.closest('.bill-row'));
   } else if (action === 'bill-delete') {
     const bill = (state.bills || []).find((entry) => entry.id === id);
     if (!bill) return;
@@ -4926,6 +5024,7 @@ document.addEventListener('pointerdown', (event) => {
 }, { passive: true });
 
 document.addEventListener('click', (event) => {
+  if (!event.target.closest?.('.emoji-picker, [data-action="emoji-pick-open"]')) closeEmojiPickers();
   const clearSearch = event.target.closest?.('[data-list-search-clear]');
   if (clearSearch) { const target = clearSearch.dataset.listSearchClear; listQueries[target] = ''; runListSearch(target); document.querySelector(`[data-list-search="${target}"]`)?.focus(); return; }
   const viewButton = event.target.closest('[data-view]');
@@ -4948,6 +5047,7 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && document.querySelector('.emoji-picker:not([hidden])')) { event.preventDefault(); closeEmojiPickers(); return; }
   // Enter in the inline «＋ Νέα κατηγορία» adds the category instead of submitting the whole form.
   if (event.key === 'Enter' && (event.target.id === 'expcat-new-name' || event.target.id === 'expcat-new-emoji')) { event.preventDefault(); addExpCatInline(); }
   if (event.key === 'Escape' && event.target.closest?.('.expcat-new')) { event.preventDefault(); event.stopPropagation(); closeExpCatInline(); }
@@ -4955,7 +5055,8 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('input', (event) => {
   if (event.target.dataset?.listSearch) { listQueries[event.target.dataset.listSearch] = event.target.value; runListSearch(event.target.dataset.listSearch); return; }
   if (event.target.id === 'ptype-name') { const e = document.querySelector('#ptype-emoji'); if (e) e.placeholder = suggestTypeEmoji(event.target.value) || PRODUCT_TYPE_DEFAULT_EMOJI; }
-  if (event.target.id === 'extras-new-name') { const e = document.querySelector('#extras-new-emoji'); if (e) e.placeholder = suggestEmoji(event.target.value) || EXTRA_DEFAULT_EMOJI; }
+  if (event.target.id === 'extras-new-name' || (event.target.name === 'name' && event.target.form?.id === 'extras-cat-edit-form')) syncExtrasEmojiFromName(event.target);
+  if (event.target.dataset?.emojiCustom) { const input = document.getElementById(event.target.dataset.emojiCustom); const emoji = cleanEmoji(event.target.value); if (emoji) setEmojiPreview(input, emoji, true); else if (input) { delete input.dataset.emojiManual; syncExtrasEmojiFromName(input.form?.elements?.name); } }
   if (event.target.id === 'bill-name' && !event.target.form.dataset.typeTouched) event.target.form.elements.type.value = guessBillType(event.target.value);
   if (event.target.id === 'manual-store') {
     if (!event.target.form.dataset.groupTouched && event.target.form.elements.category) event.target.form.elements.category.value = guessManualCategory(event.target.value) || 'Άλλο';
@@ -4987,6 +5088,7 @@ document.addEventListener('change', (event) => {
   if (event.target.dataset?.whopaidKey !== undefined) { state.payers = setPayer(state.payers || [], event.target.dataset.whopaidKey, event.target.value); if (persist()) { openPanels.add('whopaid-list'); renderApp(); } return; }
   if (event.target.id === 'bill-autopay') event.target.form.dataset.autoPayTouched = '1';
   if (event.target.id === 'scan-file') { const file = event.target.files?.[0]; event.target.value = ''; handleScanFile(file); return; }
+  if (event.target.id === 'true-black') { setTrueBlack(event.target.checked); document.querySelector('#true-black')?.focus(); return; }
   if (event.target.id === 'high-contrast') { setHighContrast(event.target.checked); renderApp(); document.querySelector('#high-contrast')?.focus(); return; }
   if (event.target.id === 'transport-type') { const fuel = event.target.value === 'fuel'; document.querySelector('#transport-fuel').hidden = !fuel; document.querySelector('#transport-ppl').hidden = !fuel; }
   if (event.target.id === 'bill-type') event.target.form.dataset.typeTouched = '1';
@@ -5380,6 +5482,7 @@ setInterval(runDailyChecks, 60 * 60 * 1000);
 startSync();
 initBackToTop();
 renderQuickBar();
+for (const id of ['#menu-sheet', '#quick-sheet']) { const d = document.querySelector(id); if (d) { new MutationObserver(updateQuickBarActive).observe(d, { attributes: true, attributeFilter: ['open'] }); d.addEventListener('close', updateQuickBarActive); } }
 // Long-press on the bottom bar → its settings.
 { let pressTimer = null;
   const openBarSettings = () => { navigate('settings'); requestAnimationFrame(() => document.querySelector('#bar-card')?.scrollIntoView({ block: 'start' })); };

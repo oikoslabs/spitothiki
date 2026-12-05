@@ -5,7 +5,7 @@ import { SOURCES, SOURCE_KEY, SCAN_KEY, cleanUrl, initSource, isStatsOrigin, isP
 const memory = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
 
 test('source: allowlist, case, utm_source=sofisstore, unknown -> other, none -> direct', () => {
-  assert.deepEqual(SOURCES, ['tiktok', 'facebook', 'instagram', 'telegram', 'viber', 'reddit', 'pinterest', 'sofisstore', 'play']);
+  assert.deepEqual(SOURCES, ['tiktok', 'facebook', 'instagram', 'telegram', 'viber', 'reddit', 'pinterest', 'sofisstore', 'play', 'pwastore']);
   for (const s of SOURCES) assert.equal(parseSource(`?src=${s}`), s);
   assert.equal(parseSource('?src=TikTok'), 'tiktok');
   assert.equal(parseSource('?utm_source=sofisstore&utm_medium=link'), 'sofisstore');
@@ -14,6 +14,10 @@ test('source: allowlist, case, utm_source=sofisstore, unknown -> other, none -> 
   assert.equal(parseSource('?src='), 'direct');
   assert.equal(parseSource(''), 'direct');
   assert.equal(parseSource('?share=1'), 'direct');
+  assert.equal(parseSource('?src=pwastore'), 'pwastore');
+  assert.equal(parseSource('?src=PWAStore'), 'pwastore');
+  assert.equal(parseSource('?utm_source=pwastore'), 'pwastore');
+  assert.ok(validEvent('visit', 'pwastore') && validEvent('signup', 'pwastore'));
 });
 
 test('source: clean address keeps path, other params and #view', () => {
@@ -98,6 +102,8 @@ test('v1.8.3 short links: /tiktok, /TikTok/, /TIKTOK count like ?src and the add
   assert.equal(parseSource('', '/tiktok'), 'tiktok');
   assert.equal(parseSource('', '/TikTok/'), 'tiktok');
   assert.equal(parseSource('', '/SOFISSTORE'), 'sofisstore');
+  assert.equal(parseSource('', '/pwastore'), 'pwastore');
+  assert.equal(parseSource('', '/PWAStore/'), 'pwastore');
   assert.equal(parseSource('', '/'), 'direct');
   assert.equal(parseSource('', '/tiktokx'), 'direct');
   assert.equal(parseSource('', '/src/app.js'), 'direct');
@@ -209,4 +215,18 @@ test('reportScan: franchise fuel receipt with BP in items or page text sends onl
   calls.length = 0;
   assert.equal(await reportScan({ receipt: { issuerName: 'ΠΑΠΑΔΟΠΟΥΛΟΣ ΕΝΕΡΓΕΙΑΚΗ Α.Ε.' }, text: 'subpage diesel', success: true, via: 'photo', proxied: false }, opts), true);
   assert.deepEqual(calls[0], { type: 'fuel', store: '', success: true, via: 'photo' });
+});
+
+test('source: ?src=pwastore is stored and sent (preview sends only t=1)', async () => {
+  const storage = memory(); const sent = []; const replaced = [];
+  await initSource({ waitTest: false, storage, loc: { href: 'https://spitothiki.web.app/?src=pwastore#overview', search: '?src=pwastore' }, hist: { state: null, replaceState: (_s, _t, url) => replaced.push(url) }, send: async (type, src) => { sent.push([type, src]); return true; } });
+  assert.deepEqual(sent, [['visit', 'pwastore']]);
+  assert.deepEqual(replaced, ['/#overview']);
+  assert.deepEqual(JSON.parse(storage.getItem(SOURCE_KEY)), { src: 'pwastore', visit: true });
+  const calls = [];
+  const fetchImpl = async (_url, opts) => { calls.push(JSON.parse(opts.body)); return { ok: true }; };
+  assert.equal(await sendEvent('visit', 'pwastore', { fetchImpl, online: true, origin: 'https://spitothiki--clean-ui-preview-a0syj022.web.app' }), true);
+  assert.deepEqual(calls[0], { type: 'visit', src: 'pwastore', t: 1 });
+  await sourceSignup({ storage, send: async (type, src) => { sent.push([type, src]); return true; } });
+  assert.deepEqual(sent, [['visit', 'pwastore'], ['signup', 'pwastore']]);
 });

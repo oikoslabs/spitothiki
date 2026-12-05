@@ -204,3 +204,38 @@ test('v1.6.13: catching up two months of the same bill on one day → older one 
   dd = applyAutoPay(dd, '2026-10-25', now).bills;
   assert.equal(billsMonthSplit(dd, '2026-10').other, 30); assert.equal(billsMonthSplit(dd, '2026-11').other, 0);
 });
+
+test('bills: paying an overdue recurring bill advances the next due until today or later', () => {
+  const bill = createBill({ id: 'b1', name: 'ΔΕΗ', amount: 64.8, due: '2026-07-05', period: 2 }, now);
+  const { next } = payBill([bill], 'b1', '2026-12-05', now);
+  // 5 Sep and 5 Nov are still past; 5 Jan 2027 is the first due today or later.
+  assert.equal(next.due, '2027-01-05');
+  assert.equal(next.paid, false);
+  const landToday = payBill([createBill({ id: 'm', name: 'ΔΕΗ', amount: 40, due: '2026-11-05', period: 1 }, now)], 'm', '2026-12-05', now);
+  assert.equal(landToday.next.due, '2026-12-05');
+  const alreadyAhead = payBill([createBill({ id: 'q', name: 'ΕΥΔΑΠ', amount: 30, due: '2026-10-20', period: 4 }, now)], 'q', '2026-10-18', now);
+  assert.equal(alreadyAhead.next.due, '2027-02-20');
+});
+
+test('bills: instalment series does not skip past the last instalment when catching up', () => {
+  const bill = createBill({ id: 'tax', name: 'Φόρος εισοδήματος', type: 'tax', amount: 120, due: '2026-07-31', period: 1, installments: 8, installment: 7 }, now);
+  const { next } = payBill([bill], 'tax', '2026-12-20', now);
+  assert.equal(next.installment, 8);
+  assert.equal(next.due, '2026-08-31'); // last instalment, even though that date is still past
+  const mid = createBill({ id: 'tax2', name: 'Φόρος εισοδήματος', type: 'tax', amount: 120, due: '2026-07-31', period: 1, installments: 8, installment: 1 }, now);
+  const jumped = payBill([mid], 'tax2', '2026-12-05', now);
+  assert.equal(jumped.next.due, '2026-12-31');
+  assert.equal(jumped.next.installment, 6);
+});
+
+test('bills: paid-toast copy names the next due, or points at paid history', async () => {
+  const { BILL_PAID_NEXT, BILL_PAID_ONCE, billPaidToast } = await import('../src/bills.js');
+  assert.equal(billPaidToast({ due: '2027-01-05' }, (d) => d === '2027-01-05' ? '5 Ιαν' : d).key, BILL_PAID_NEXT);
+  assert.equal(billPaidToast({ due: '2027-01-05' }, (d) => d === '2027-01-05' ? '5 Ιαν' : d).vars.date, '5 Ιαν');
+  assert.match(BILL_PAID_NEXT, /Ο επόμενος \(\{date\}\) μπήκε στα προς πληρωμή/);
+  assert.deepEqual(billPaidToast(null), { key: BILL_PAID_ONCE, vars: undefined });
+  assert.match(BILL_PAID_ONCE, /στο Ιστορικό πληρωμένων/);
+  const { dictionaries } = await import('../src/i18n.js');
+  assert.ok(dictionaries.en[BILL_PAID_NEXT].includes('{date}'));
+  assert.ok(dictionaries.en[BILL_PAID_ONCE]);
+});

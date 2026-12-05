@@ -28,3 +28,15 @@ export function toggleBar(ids, id) {
   if (ids.includes(id)) return ids.length > 1 ? ids.filter((x) => x !== id) : [...ids];
   return ids.length >= BAR_MAX || !VALID.has(id) ? [...ids] : [...ids, id];
 }
+
+// Which bottom-bar entry gets the soft «you are here» pill. `ids` are the bar's own ids (quick actions and view:<name>);
+// 'menu' is the always-present Μενού button. `sheet` is '' | 'menu' | 'quick' (an open sheet wins).
+export const QUICK_VIEW = { scan: 'receipts', receipt: 'receipts', list: 'shopping', extra: 'extras', transport: 'transport', bill: 'bills', cart: 'cart', cook: 'cook', calendar: 'calendar', product: 'pantry' };
+export function barActive(ids, view, sheet = '') {
+  if (sheet === 'menu') return ['menu'];
+  if (sheet === 'quick' && ids.includes('all')) return ['all'];
+  const hits = ids.filter((id) => (id.startsWith('view:') ? id.slice(5) === view : QUICK_VIEW[id] === view));
+  if (hits.length) return hits;
+  if (view === 'overview') return ids.includes('all') ? ['all'] : [];
+  return ['menu']; // every other screen is reached through the menu
+}

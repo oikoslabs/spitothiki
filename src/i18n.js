@@ -12,6 +12,7 @@ import { CALENDAR_EN } from './calendar.js';
 import { PRICE_HISTORY_EN } from './price-history.js';
 import { EPAY_EN } from './epayment-target.js';
 import { CSV_EXPORT_EN } from './csv-export.js';
+import { BILL_PAY_EN } from './bill-pay.js';
 import { IOS_INSTALL_EN } from './ios-install.js';
 
 export const LANG_KEY = 'spitothiki:lang';
@@ -39,6 +40,7 @@ const EN = {
   ...PRICE_HISTORY_EN,
   ...EPAY_EN,
   ...CSV_EXPORT_EN,
+  ...BILL_PAY_EN,
   ...IOS_INSTALL_EN,
   "Κράτα ένα αντίγραφο των δεδομένων σου": "Keep a backup of your data",
   "Το τελευταίο αντίγραφο έγινε {date}.": "Your last backup was on {date}.",
@@ -1010,6 +1012,7 @@ const EN = {
   'Κανονικά': 'Normal',
   'Μεγάλα': 'Large',
   'Πολύ μεγάλα': 'Extra large',
+  'Καθαρό μαύρο (AMOLED)': 'True black (AMOLED)', 'Εντελώς μαύρο φόντο στο σκούρο θέμα': 'Pure black background in dark mode',
   'Υψηλή αντίθεση (πιο έντονα γράμματα και περιγράμματα)': 'High contrast (stronger text and borders)',
   'Θέμα, μέγεθος γραμμάτων και αντίθεση. Ισχύουν σε όλη την εφαρμογή, σε αυτή τη συσκευή.': 'Theme, text size and contrast. They apply to the whole app on this device.',
   'Το μέγεθος γραμμάτων άλλαξε.': 'Text size changed.',
@@ -1037,6 +1040,13 @@ const EN = {
   'Όνομα είδους': 'Type name',
   'π.χ. Κατοικίδια': 'e.g. Pets',
   'Διάλεξε εικονίδιο': 'Pick an icon',
+  'Άλλο emoji': 'Other emoji',
+  'Γράψε ή επικόλλησε ένα emoji': 'Type or paste any emoji',
+  'Φαγητό & ποτά': 'Food & drink',
+  'Μετακίνηση & έξω': 'Transport & out',
+  'Υγεία & προσωπικά': 'Health & personal',
+  'Σπίτι & ψώνια': 'Home & shopping',
+  'Διασκέδαση & άλλα': 'Fun & other',
   'Εικονίδιο {emoji}': 'Icon {emoji}',
   'Αλλαγή ονόματος ή εικονιδίου: {name}': 'Change name or icon: {name}',
   'Εικονίδιο: πάτα ένα από τα παραπάνω ή γράψε όποιο emoji θέλεις από το πληκτρολόγιο. Αν το αφήσεις κενό, διαλέγουμε ένα ταιριαστό. Αν σβήσεις ένα δικό σου είδος, τα προϊόντα του περνούν στο «Άλλο».': 'Icon: tap one above or type any emoji from your keyboard. If you leave it empty, we pick a matching one. If you delete one of your types, its products move to «Other».',
