@@ -19,7 +19,11 @@ export const BILL_PAY_PAGES = [
 
 export const BILL_PAY_EN = {
   'Ο κωδικός πληρωμής αντιγράφηκε. Άνοιξε την εφαρμογή της τράπεζάς σου ή τη σελίδα του παρόχου και κάνε επικόλληση.':
-    'The payment code was copied. Open your bank app or the provider’s page and paste it.'
+    'The payment code was copied. Open your bank app or the provider’s page and paste it.',
+  '✓ Πληρώθηκε. Ο επόμενος ({date}) μπήκε στα προς πληρωμή':
+    '✓ Paid. The next one ({date}) was added to the bills to pay',
+  '✓ Πληρώθηκε · στο Ιστορικό πληρωμένων':
+    '✓ Paid · in Paid history'
 };
 
 export const BILL_PAY_TOAST = 'Ο κωδικός πληρωμής αντιγράφηκε. Άνοιξε την εφαρμογή της τράπεζάς σου ή τη σελίδα του παρόχου και κάνε επικόλληση.';

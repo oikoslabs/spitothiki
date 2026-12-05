@@ -492,6 +492,14 @@ body[data-screen="pantry"] .topbar .button-add { display: none; }
 .bill-row.is-soon { box-shadow: inset 4px 0 0 #e0a800; }
 .bill-row.is-soon .bill-due { color: #8a5a00; font-weight: 700; }
 .bill-row.is-paid { opacity: .75; }
+.bill-row.is-new { animation: bill-new-glow 2s ease-out; }
+@keyframes bill-new-glow {
+  0%, 18% { box-shadow: inset 4px 0 0 var(--green), 0 0 0 3px color-mix(in srgb, var(--green) 55%, transparent); }
+  100% { box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bill-row.is-new { animation: none; box-shadow: inset 4px 0 0 var(--green), 0 0 0 3px color-mix(in srgb, var(--green) 55%, transparent); }
+}
 .alert-banner.is-danger { background: #fdecec; color: #9b1c1f; }
 .bill-scan-row { align-items: center; }
 @media (min-width: 761px) { .bill-row { grid-template-columns: auto minmax(0, 1fr) auto auto; } .bill-actions { grid-column: auto; } }

@@ -16,7 +16,7 @@ import { applyDisplayPrefs, highContrast, setHighContrast, setTextSize, textSize
 import { RECURRING_INTERVALS, applyRecurring, createRecurring, dueFromSnapshot, expirySnapshot, parseVoiceItems } from './features.js';
 import { MEAL_SLOTS, copyPreviousWeek, createMeal, recipeFromMealDb, shiftDays, weekDays, weekShoppingNeeds, weekStart } from './mealplan.js';
 import { BUILTIN_RECIPES, RECIPE_CATS } from './recipes.js';
-import { BILL_ICONS, BILL_PERIODS, BILL_TYPES, applyAutoPay, autoPayFor, incomeTaxPlan, billCountInfo, billsMonthList, billsMonthSplit, scheduledDebits, billStats, billsDue, createBill, guessBillType, paidHistory, parseBillCode, unpaidBills, payBill, unpayBill } from './bills.js';
+import { BILL_ICONS, BILL_PERIODS, BILL_TYPES, applyAutoPay, autoPayFor, incomeTaxPlan, billCountInfo, billsMonthList, billsMonthSplit, scheduledDebits, billStats, billsDue, billPaidToast, createBill, guessBillType, paidHistory, parseBillCode, unpaidBills, payBill, unpayBill } from './bills.js';
 import { BILL_PAY_TOAST, canOfferBillPay, copyBillRf, officialPayPage, openOfficialPayPage } from './bill-pay.js';
 import { findDuplicateBill, isUtilityBill, parseBillText, readBillFile } from './bill-pdf.js';
 import { initDietUi, renderDietSection } from './diet-ui.js';
@@ -3832,6 +3832,19 @@ function billDueLabel(bill) {
 
 // Copy the saved RF locally and, when the provider has a verified official page, open that page.
 // The RF is never put in the URL and is never sent to logs or stats.
+
+function highlightNewBill(id) {
+  if (!id) return;
+  requestAnimationFrame(() => {
+    const card = document.querySelector(`[data-bill="${CSS.escape(id)}"]`);
+    if (!card) return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    card.classList.add('is-new');
+    setTimeout(() => card.classList.remove('is-new'), 2000);
+  });
+}
+
 function startBillRfPay(bill, mount) {
   openOfficialPayPage(officialPayPage(bill?.name));
   copyBillRf(bill, { document, mount }).then((result) => {
@@ -4731,7 +4744,13 @@ function handleAction(button) {
   else if (action === 'bill-pay') {
     const { bills, next } = payBill(state.bills || [], id, localDateKey());
     state.bills = bills;
-    if (persist()) { renderApp(); scheduleBackgroundSnapshot(); showToast(next ? t('Πληρώθηκε. Επόμενος: {date}', { date: formatDate(next.due) }) : 'Σημειώθηκε ως πληρωμένος.'); }
+    if (persist()) {
+      renderApp();
+      scheduleBackgroundSnapshot();
+      const msg = billPaidToast(next, formatDate);
+      showToast(t(msg.key, msg.vars), { ms: 6500 });
+      highlightNewBill(next?.id);
+    }
   } else if (action === 'bill-unpay') { state.bills = unpayBill(state.bills || [], id); if (persist()) { renderApp(); scheduleBackgroundSnapshot(); } }
   else if (action === 'bill-copy') {
     const bill = (state.bills || []).find((entry) => entry.id === id);

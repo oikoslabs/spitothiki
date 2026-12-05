@@ -193,3 +193,16 @@ test('bill-pay: auto theme only darkens the «Πλήρωσε» pill when the pho
   assert.ok(lines.length >= 1);
   for (const line of lines) assert.match(line, /@media \(prefers-color-scheme: dark\)/);
 });
+
+test('bill-pay: mark-paid toast and next-card highlight are wired', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(app, /billPaidToast\(next, formatDate\)/);
+  assert.match(app, /showToast\(t\(msg\.key, msg\.vars\), \{ ms: 6500 \}\)/);
+  assert.match(app, /highlightNewBill\(next\?\.id\)/);
+  assert.match(app, /prefers-reduced-motion: reduce/);
+  assert.match(css, /\.bill-row\.is-new/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /bill-new-glow/);
+});
