@@ -1596,6 +1596,14 @@ select.field-input { padding-right: 10px; }
 
 /* Line icons (inline SVG) */
 .ui-icon { flex: none; }
+
+/* Product-type (είδος) line icons: same currentColor tokens as the bottom bar */
+.type-icon, .ptype-name, .ptype-builtins, .aisle-name { display: inline-flex; align-items: center; gap: 6px; }
+.type-icon .ui-icon, .product-emoji .ui-icon, .filter-chip .ui-icon, .aisle-name .ui-icon, .aisle-heading .ui-icon, .ptype-emoji .ui-icon, .ptype-name .ui-icon, .ptype-builtins .ui-icon, .bar-label .ui-icon, #product-types-card .stat-icon .ui-icon { display: block; flex: none; color: currentColor; }
+.filter-row .filter-chip { display: inline-flex; align-items: center; gap: 6px; }
+.bar-label { display: inline-flex; align-items: center; gap: 6px; }
+.product-emoji { color: var(--green-dark); }
+.aisle-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .quick-action-icon, .quick-action-icon .ui-icon, .home-guide-link .ui-icon { color: var(--green-dark); }
 .home-guide-link > span { display: inline-flex; }
 
