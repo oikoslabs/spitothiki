@@ -40,7 +40,7 @@ import { createReceiptPdf, periodBoundsForMonth } from './receipt-pdf.js';
 import { GUIDE_SECTIONS, guideHeading, searchGuide, sectionForView } from './guide.js';
 import { PRODUCT_TYPE_DEFAULT_EMOJI, PRODUCT_TYPE_EMOJIS, allProductTypes, createProductType, customProductTypes, deleteProductType, effectiveType, isCustomTypeId, isProductType, mergeTypeRows, setProductTypes, suggestTypeEmoji, typeEmoji, typeLabel, typeName, upsertProductType, validType } from './product-types.js';
 import { BAR_KEY, BAR_MAX, BAR_OPTIONS, DEFAULT_BAR, barActive, barOption, moveBar, parseBar, toggleBar } from './bar.js';
-import { iconSvg } from './icons.js';
+import { iconSvg, paintMappedIcons } from './icons.js';
 import { CHORE_SUGGESTIONS, choreDates, choreMembers, choreStatus, choreNotice, choresDueToday, choresSummary, createChore, historyCounts, lastDone, markDone, nextDue, sortChores, undoDone } from './chores.js';
 import { decryptBackup, decryptWithKey, deriveDeviceKey, encryptBackup, encryptWithKey, readBackup } from './backup-crypto.js';
 import { DRIVE_AUTO_KEY, DRIVE_ENABLED_KEY, DRIVE_HASH_KEY, DRIVE_LAST_KEY, autoBackupDue, createDriveClient, stateHash } from './gdrive.js';
@@ -300,10 +300,10 @@ function renderQuickBar() {
 function renderBarCard() {
   const ids = barIds(); const rest = BAR_OPTIONS.filter((o) => !ids.includes(o.id)); const full = ids.length >= BAR_MAX;
   return `<section class="panel settings-card" id="bar-card"><span class="stat-icon">▭</span><h2>${escapeHtml(t('Κάτω μπάρα'))}</h2><p>${escapeHtml(t('Διάλεξε έως 5 συντομεύσεις για την κάτω μπάρα του κινητού και τη σειρά τους.'))}</p>
-    <ol class="bar-list" id="bar-list">${ids.map((id, i) => { const o = barOption(id); return `<li data-bar="${id}"><span class="bar-name"><span aria-hidden="true">${o.icon}</span> ${escapeHtml(t(o.label))}</span><span class="bar-btns"><button class="icon-button" type="button" data-action="bar-move" data-index="${i}" data-delta="-1" aria-label="${escapeHtml(t('Πιο αριστερά'))}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon-button" type="button" data-action="bar-move" data-index="${i}" data-delta="1" aria-label="${escapeHtml(t('Πιο δεξιά'))}" ${i === ids.length - 1 ? 'disabled' : ''}>↓</button><button class="icon-button" type="button" data-action="bar-toggle" data-id="${id}" aria-label="${escapeHtml(t('Αφαίρεση'))}" ${ids.length === 1 ? 'disabled' : ''}>✕</button></span></li>`; }).join('')}</ol>
-    <p class="field-hint bar-pinned"><span aria-hidden="true">☰</span> ${escapeHtml(t('Το «Μενού» μένει πάντα τελευταίο δεξιά και δεν μετράει στις 5.'))}</p>
+    <ol class="bar-list" id="bar-list">${ids.map((id, i) => { const o = barOption(id); return `<li data-bar="${id}"><span class="bar-name"><span aria-hidden="true">${iconSvg(o.icon, 20)}</span> ${escapeHtml(t(o.label))}</span><span class="bar-btns"><button class="icon-button" type="button" data-action="bar-move" data-index="${i}" data-delta="-1" aria-label="${escapeHtml(t('Πιο αριστερά'))}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon-button" type="button" data-action="bar-move" data-index="${i}" data-delta="1" aria-label="${escapeHtml(t('Πιο δεξιά'))}" ${i === ids.length - 1 ? 'disabled' : ''}>↓</button><button class="icon-button" type="button" data-action="bar-toggle" data-id="${id}" aria-label="${escapeHtml(t('Αφαίρεση'))}" ${ids.length === 1 ? 'disabled' : ''}>✕</button></span></li>`; }).join('')}</ol>
+    <p class="field-hint bar-pinned"><span aria-hidden="true">${iconSvg('☰', 18)}</span> ${escapeHtml(t('Το «Μενού» μένει πάντα τελευταίο δεξιά και δεν μετράει στις 5.'))}</p>
     <h3 class="settings-sub">${escapeHtml(t(full ? 'Η μπάρα είναι γεμάτη (5). Βγάλε μία για να βάλεις άλλη.' : 'Πρόσθεσε:'))}</h3>
-    <div class="chore-chips" id="bar-add">${rest.map((o) => `<button class="extras-chip" type="button" data-action="bar-toggle" data-id="${o.id}" ${full ? 'disabled' : ''}><span aria-hidden="true">${o.icon}</span> ${escapeHtml(t(o.label))}</button>`).join('')}</div>
+    <div class="chore-chips" id="bar-add">${rest.map((o) => `<button class="extras-chip" type="button" data-action="bar-toggle" data-id="${o.id}" ${full ? 'disabled' : ''}><span aria-hidden="true">${iconSvg(o.icon, 18)}</span> ${escapeHtml(t(o.label))}</button>`).join('')}</div>
     <div class="settings-actions"><button class="button button-quiet" type="button" data-action="bar-reset" id="bar-reset">↺ ${escapeHtml(t('Επαναφορά'))}</button></div></section>`;
 }
 
@@ -737,7 +737,7 @@ function renderHomePrimary() {
 }
 function renderHomeMore() {
   const chosen = new Set(homeIds());
-  const chip = (id) => { const a = QUICK_ACTIONS.find((x) => x.id === id); return a ? `<button class="home-more-chip" type="button" data-action="quick" data-quick="${a.id}"><span aria-hidden="true">${a.icon}</span> ${escapeHtml(t(a.label))}</button>` : ''; };
+  const chip = (id) => { const a = QUICK_ACTIONS.find((x) => x.id === id); return a ? `<button class="home-more-chip" type="button" data-action="quick" data-quick="${a.id}"><span aria-hidden="true">${iconSvg(a.icon, 18)}</span> ${escapeHtml(t(a.label))}</button>` : ''; };
   const groups = HOME_GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => !chosen.has(id)) })).filter((g) => g.ids.length);
   return `<section class="panel home-more" id="home-more" aria-labelledby="home-more-title"><div class="panel-heading"><div><h2 id="home-more-title">${escapeHtml(t('Περισσότερα'))}</h2></div><button class="panel-link" type="button" data-action="quick" data-quick="all" aria-haspopup="dialog">${escapeHtml(t('Όλες οι κινήσεις →'))}</button></div>
     ${groups.map((g, i) => `<div class="home-more-group" role="group" aria-labelledby="home-more-g${i}"><h3 id="home-more-g${i}">${escapeHtml(t(g.title))}</h3><div class="home-more-chips">${g.ids.map(chip).join('')}</div></div>`).join('')}
@@ -747,15 +747,15 @@ function renderHomeCard() {
   const { ids, guide, insights, budget, calendar } = homeState();
   const chosen = new Set(ids);
   return `<section class="panel settings-card" id="home-card" aria-labelledby="home-card-title"><span class="stat-icon">⌂</span><h2 id="home-card-title">${escapeHtml(t('Αρχική οθόνη'))}</h2><p>${escapeHtml(t('Διάλεξε ποιες λειτουργίες φαίνονται ως μεγάλα κουμπιά στην αρχική. Αλλάζει μόνο τις συντομεύσεις: τίποτα δεν διαγράφεται και όλα μένουν στο μενού και στις «Όλες οι κινήσεις».'))}</p>
-    <label class="home-choice" id="home-choice-guide"><input type="checkbox" data-home-guide="1"${guide ? ' checked' : ''}><span aria-hidden="true">📖</span> <span>${escapeHtml(t('Οδηγός χρήσης'))}</span></label>
+    <label class="home-choice" id="home-choice-guide"><input type="checkbox" data-home-guide="1"${guide ? ' checked' : ''}><span aria-hidden="true">${iconSvg('📖', 18)}</span> <span>${escapeHtml(t('Οδηγός χρήσης'))}</span></label>
     <p class="field-hint">${escapeHtml(t('Φαίνεται ως μικρός σύνδεσμος στην κορυφή της αρχικής, όχι ως μεγάλο κουμπί.'))}</p>
-    <label class="home-choice" id="home-choice-insights"><input type="checkbox" data-home-insights="1"${insights ? ' checked' : ''}><span aria-hidden="true">∑</span> <span>${escapeHtml(t('Κάρτα «Τι άλλαξε αυτόν τον μήνα»'))}</span></label>
+    <label class="home-choice" id="home-choice-insights"><input type="checkbox" data-home-insights="1"${insights ? ' checked' : ''}><span aria-hidden="true">${iconSvg('∑', 18)}</span> <span>${escapeHtml(t('Κάρτα «Τι άλλαξε αυτόν τον μήνα»'))}</span></label>
     <p class="field-hint">${escapeHtml(t('Φαίνεται στην αρχική όταν υπάρχουν αρκετά έξοδα για σύγκριση με τον προηγούμενο μήνα. Υπολογίζεται μόνο στη συσκευή σου.'))}</p>
-    <label class="home-choice" id="home-choice-budget"><input type="checkbox" data-home-budget="1"${budget ? ' checked' : ''}><span aria-hidden="true">🎯</span> <span>${escapeHtml(t('Κάρτα προϋπολογισμού μήνα'))}</span></label>
+    <label class="home-choice" id="home-choice-budget"><input type="checkbox" data-home-budget="1"${budget ? ' checked' : ''}><span aria-hidden="true">${iconSvg('🎯', 18)}</span> <span>${escapeHtml(t('Κάρτα προϋπολογισμού μήνα'))}</span></label>
     <p class="field-hint">${escapeHtml(t('Φαίνεται στην αρχική όταν έχεις βάλει όριο. Μετράει τα ίδια έξοδα με το «Σύνολο εξόδων».'))}</p>
-    <label class="home-choice" id="home-choice-calendar"><input type="checkbox" data-home-calendar="1"${calendar ? ' checked' : ''}><span aria-hidden="true">📅</span> <span>${escapeHtml(t('Κάρτα «Σήμερα» στο ημερολόγιο'))}</span></label>
+    <label class="home-choice" id="home-choice-calendar"><input type="checkbox" data-home-calendar="1"${calendar ? ' checked' : ''}><span aria-hidden="true">${iconSvg('📅', 18)}</span> <span>${escapeHtml(t('Κάρτα «Σήμερα» στο ημερολόγιο'))}</span></label>
     <p class="field-hint">${escapeHtml(t('Φαίνεται στην αρχική με ό,τι πέφτει σήμερα: λήξεις, λογαριασμούς, δουλειές και γεγονότα.'))}</p>
-    <fieldset class="home-choices"><legend class="visually-hidden">${escapeHtml(t('Λειτουργίες στην αρχική'))}</legend>${HOME_OPTIONS.map((id) => { const a = QUICK_ACTIONS.find((x) => x.id === id); return a ? `<label class="home-choice"><input type="checkbox" data-home-id="${id}"${chosen.has(id) ? ' checked' : ''}><span aria-hidden="true">${a.icon}</span> <span>${escapeHtml(t(a.label))}</span></label>` : ''; }).join('')}</fieldset>
+    <fieldset class="home-choices"><legend class="visually-hidden">${escapeHtml(t('Λειτουργίες στην αρχική'))}</legend>${HOME_OPTIONS.map((id) => { const a = QUICK_ACTIONS.find((x) => x.id === id); return a ? `<label class="home-choice"><input type="checkbox" data-home-id="${id}"${chosen.has(id) ? ' checked' : ''}><span aria-hidden="true">${iconSvg(a.icon, 18)}</span> <span>${escapeHtml(t(a.label))}</span></label>` : ''; }).join('')}</fieldset>
     <p class="field-hint">${escapeHtml(t('Η κάτω μπάρα του κινητού ρυθμίζεται χωριστά, στην «Κάτω μπάρα».'))}</p>
     <div class="settings-actions"><button class="button button-quiet" type="button" data-action="home-reset" id="home-reset">↺ ${escapeHtml(t('Επαναφορά'))}</button></div></section>`;
 }
@@ -5482,6 +5482,7 @@ setInterval(runDailyChecks, 60 * 60 * 1000);
 startSync();
 initBackToTop();
 renderQuickBar();
+paintMappedIcons(document);
 for (const id of ['#menu-sheet', '#quick-sheet']) { const d = document.querySelector(id); if (d) { new MutationObserver(updateQuickBarActive).observe(d, { attributes: true, attributeFilter: ['open'] }); d.addEventListener('close', updateQuickBarActive); } }
 // Long-press on the bottom bar → its settings.
 { let pressTimer = null;
