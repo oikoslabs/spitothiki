@@ -904,7 +904,9 @@ button.stat-card:hover { border-color: #bfd4c1; }
 /* v1.6.2: bottom bar picker */
 .bar-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
 .bar-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid rgba(0,0,0,.08); border-radius: 12px; min-width: 0; }
-.bar-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.bar-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.bar-name .ui-icon, #bar-add .ui-icon, .bar-pinned .ui-icon { flex: none; color: currentColor; display: block; }
+.bar-pinned { display: flex; align-items: flex-start; gap: 8px; }
 .bar-btns { display: flex; gap: 4px; flex: 0 0 auto; }
 /* v1.6.3: clear feedback on onboarding choices — the picked option is filled and ticked. */
 #onboard-dialog .filter-chip { display: inline-flex; align-items: center; gap: 6px; line-height: 1.2; transition: background .15s, color .15s, border-color .15s; }
@@ -1091,7 +1093,7 @@ a.menu-item { color: inherit; }
 .home-more-group + .home-more-group { margin-top: 14px; }
 .home-more-group h3 { margin: 0 0 8px; color: var(--muted); font-size: calc(12.5px * var(--text-scale)); font-weight: 700; }
 .home-more-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.home-more-chip { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: calc(13.5px * var(--text-scale)); cursor: pointer; }
+.home-more-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: calc(13.5px * var(--text-scale)); cursor: pointer; }
 .home-more-chip:hover { border-color: #bfd4c1; }
 .starter-more { margin: 6px 0 8px; font-size: calc(13px * var(--text-scale)); }
 .starter-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
@@ -1111,6 +1113,7 @@ a.menu-item { color: inherit; }
 /* Settings → Αρχική οθόνη */
 .home-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 12px 0 4px; padding: 0; border: 0; }
 .home-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-size: calc(13.5px * var(--text-scale)); }
+.home-choice .ui-icon, .home-more-chip .ui-icon, .nav-icon .ui-icon, .menu-icon .ui-icon, .menu-button .ui-icon, .home-button .ui-icon { flex: none; color: currentColor; display: block; }
 .home-choice input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: #2d6b4c; }
 .home-choice:has(input:checked) { border-color: #2d6b4c; background: var(--green-soft); }
 .home-choice:has(input:focus-visible) { outline: 3px solid #2d6b4c; outline-offset: 2px; }

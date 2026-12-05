@@ -1,5 +1,5 @@
 // Inline line icons (Lucide/Material style): one uniform stroke, currentColor, decorative (aria-hidden).
-// Used for the bottom bar, the home quick-action cards and the guide pill. Unknown glyphs fall back to the original emoji.
+// Used for the bottom bar, the home quick-action cards, the guide pill, Settings lists and the Μενού sheet. Unknown glyphs fall back to the original emoji.
 const P = {
   scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
   list: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/>',
@@ -20,15 +20,28 @@ const P = {
   plus: '<path d="M5 12h14M12 5v14"/>',
   home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
-  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  megaphone: '<path d="m3 11 19-7-7 19-2.6-6.4L3 11z"/>'
 };
 // emoji / glyph used by the app → icon name
 export const ICON_FOR = {
   '📷': 'scan', '✓': 'list', '☕': 'coffee', '⛽': 'fuel', '⚡': 'zap', '☰': 'menu', '🧹': 'sparkles', '📅': 'calendar', '▦': 'package',
   '📝': 'note', '📄': 'note', '🚗': 'car', '🧾': 'receipt', '∑': 'chart', '🛒': 'cart', '🍳': 'chef', '✍️': 'pen', '➕': 'plus', '＋': 'plus',
-  '⌂': 'home', '🏠': 'home', '⚙': 'settings', '📖': 'book'
+  '⌂': 'home', '🏠': 'home', '⚙': 'settings', '📖': 'book', '🎯': 'target', '📢': 'megaphone'
 };
 export const iconSvg = (glyph, size = 22) => {
   const name = ICON_FOR[glyph]; if (!name) return glyph;
   return `<svg class="ui-icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name]}</svg>`;
+};
+// Replace leftover emoji glyphs (sidebar, Μενού sheet, settings lists) with the same line icons as the bottom bar.
+export const ICON_SLOTS = '.nav-icon, .menu-icon, .bar-name [aria-hidden="true"], #bar-add [aria-hidden="true"], .bar-pinned [aria-hidden="true"], .home-choice [aria-hidden="true"], .home-more-chip [aria-hidden="true"], .menu-button [aria-hidden="true"], .home-button';
+export const paintMappedIcons = (root, size = 20) => {
+  if (!root?.querySelectorAll) return;
+  root.querySelectorAll(ICON_SLOTS).forEach((el) => {
+    if (el.querySelector('svg.ui-icon')) return;
+    const glyph = (el.textContent || '').trim();
+    if (!ICON_FOR[glyph]) return;
+    el.innerHTML = iconSvg(glyph, size);
+  });
 };
