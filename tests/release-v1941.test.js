@@ -7,17 +7,17 @@ import { dictionaries } from '../src/i18n.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.41 release: version, cache v151, toll barcodes not mistaken for a product EAN', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.55"/);
-  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.55</g) || []).length, 2);
+  assert.match(read('package.json'), /"version": "1\.9\.56"/);
+  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.56</g) || []).length, 2);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=175/);
-  assert.match(html, /src\/app\.js\?v=175/);
+  assert.match(html, /styles\.css\?v=176/);
+  assert.match(html, /src\/app\.js\?v=176/);
   assert.doesNotMatch(html, /v=169-preview/);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v175';/);
+  assert.match(sw, /CACHE_VERSION = 'v176';/);
   assert.doesNotMatch(sw, /CACHE_VERSION = 'v163-preview'/);
-  assert.match(sw, /styles\.css\?v=175'/);
-  assert.match(sw, /src\/app\.js\?v=175'/);
+  assert.match(sw, /styles\.css\?v=176'/);
+  assert.match(sw, /src\/app\.js\?v=176'/);
   const barcode = read('src/barcode.js');
   assert.match(barcode, /export function isStableRead\(/);
   assert.match(barcode, /if \(isUrlCode\(value\) \|\| parseTollBarcode\(value\)\) return true;/);
