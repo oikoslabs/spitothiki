@@ -61,6 +61,7 @@ import { THEME_KEY, applyTheme, currentTheme, setTrueBlack, trueBlack } from './
 import { initSource, sourceSignup, reportScan, applyOwnerTestStatus } from './source.js';
 import { isOwnerEmail } from './owner.js';
 import { TESTER_KEY, TWA_SESSION_KEY, isAndroid, isPlayApp, showTesterCard, TESTER_GROUP_URL, TESTER_PLAY_URL } from './tester-card.js';
+import { INVITE_DISMISS_KEY, INVITE_URL, inviteMessage, shareInvite, showInviteTip, viberInviteUrl, whatsappInviteUrl } from './invite.js';
 import { IOS_INSTALL_CLOSE, IOS_INSTALL_DISMISS_KEY, IOS_INSTALL_RESHOW, IOS_INSTALL_SETTINGS, iosInstallBrowserForHint, iosInstallCopy, shouldShowIosInstallHint } from './ios-install.js';
 
 const viewRoot = document.querySelector('#view-content');
@@ -497,6 +498,43 @@ function renderProtectCard() {
 }
 // Play Store tester invite: Android browsers only, until public launch (TESTER_INVITE_UNTIL_LAUNCH).
 // Hidden in the installed Play/TWA app. × dismisses it for good (TESTER_KEY).
+// v1.9.57 (preview): «Κάλεσε την οικογένειά σου» — shares only the app link (?src=invite), never a household code.
+const INVITE_NOTE = 'Ο σύνδεσμος ανοίγει μόνο την εφαρμογή και δεν περιέχει κωδικό του σπιτιού σου. Αφού γραφτεί, μπορεί να μπει στο κοινό σπίτι με τον κωδικό από «＋ Πρόσκληση μέλους».';
+function inviteButton(id, cls = 'button button-primary') {
+  return `<button class="${cls} invite-button" type="button" data-action="family-invite" id="${id}"><span class="invite-icon" aria-hidden="true">${iconSvg('👥', 18)}</span> ${escapeHtml(t('Κάλεσε την οικογένειά σου'))}</button>`;
+}
+function renderInviteSettings() {
+  return `<div class="invite-block" id="settings-invite">
+    <div class="settings-actions">${inviteButton('settings-family-invite')}</div>
+    <p class="field-hint">${escapeHtml(t('Στείλε τον σύνδεσμο της Σπιτοθήκης σε κάποιον δικό σου. Είναι δωρεάν.'))} ${escapeHtml(t(INVITE_NOTE))}</p>
+  </div>`;
+}
+function renderInviteTip() {
+  let dismissed = false; try { dismissed = localStorage.getItem(INVITE_DISMISS_KEY) === '1'; } catch {}
+  if (!showInviteTip({ members: householdMembers().length, dismissed, hasData: hasAnyData(state) })) return '';
+  return `<section class="signin-card invite-tip" id="home-invite-tip" aria-labelledby="home-invite-title">
+    <header class="signin-head"><span class="signin-icon invite-icon" aria-hidden="true">${iconSvg('👥', 22)}</span>
+    <h2 id="home-invite-title">${escapeHtml(t('Κάλεσε την οικογένειά σου'))}</h2>
+    <button class="icon-button signin-close" type="button" data-action="invite-tip-dismiss" aria-label="${escapeHtml(t('Απόκρυψη πρόσκλησης'))}" title="${escapeHtml(t('Απόκρυψη πρόσκλησης'))}">×</button></header>
+    <p>${escapeHtml(t('Χρησιμοποιείς τη Σπιτοθήκη μόνος σου; Κάλεσε κάποιον δικό σου να τη χρησιμοποιεί μαζί σου.'))}</p>
+    <div class="invite-tip-actions">${inviteButton('home-family-invite', 'button button-quiet')}</div></section>`;
+}
+async function openFamilyInvite() {
+  const message = inviteMessage(getLang());
+  const result = await shareInvite(navigator, message);
+  if (result !== 'fallback') return;
+  const dialog = document.querySelector('#invite-dialog');
+  document.querySelector('#invite-text').value = message;
+  document.querySelector('#invite-whatsapp').href = whatsappInviteUrl(message);
+  document.querySelector('#invite-viber').href = viberInviteUrl(message);
+  if (!dialog.open) dialog.showModal();
+}
+async function copyInviteLink() {
+  const link = INVITE_URL;
+  try { await navigator.clipboard.writeText(link); }
+  catch { const field = document.querySelector('#invite-text'); field.select(); document.execCommand('copy'); }
+  showToast(t('Ο σύνδεσμος αντιγράφηκε.'));
+}
 function renderTesterCard() {
   let done = false; try { done = localStorage.getItem(TESTER_KEY) === '1'; } catch {}
   if (!showTesterCard({ playApp: testerCtx, android: isAndroid(navigator.userAgent), done })) return '';
@@ -797,7 +835,7 @@ function renderOverview() {
     ${renderHomeGuide()}
     ${renderHomePrimary()}
     ${summary.expired ? `<div class="alert-banner" role="status">${t(summary.expired === 1 ? '⚠️ Έχεις {count} προϊόν που έχει λήξει. Έλεγξέ τα πριν τα χρησιμοποιήσεις.' : '⚠️ Έχεις {count} προϊόντα που έχουν λήξει. Έλεγξέ τα πριν τα χρησιμοποιήσεις.', { count: summary.expired })}</div>` : ''}
-    ${renderIosInstallHint()}${renderStarterCard()}${renderSigninCard()}${renderProtectCard()}${renderTesterCard()}
+    ${renderIosInstallHint()}${renderStarterCard()}${renderSigninCard()}${renderProtectCard()}${renderTesterCard()}${renderInviteTip()}
     <section class="stats-grid home-stats" aria-label="Σύνοψη αποθέματος">
       <button class="stat-card" type="button" data-action="home-card" data-card="all" id="home-card-all"><span class="stat-icon">🧺</span><div><strong>${summary.products}</strong><span>προϊόντα στο σπίτι</span></div></button>
       <button class="stat-card" type="button" data-action="home-card" data-card="expiring" id="home-card-expiring"><span class="stat-icon amber">◷</span><div><strong>${summary.expiringSoon + summary.expired}</strong><span>λήγουν ή έληξαν</span></div></button>
@@ -1136,7 +1174,7 @@ function renderSyncCard() {
       ${authProviders.includes('google') ? '<div class="settings-actions"><button class="button button-primary" type="button" data-action="sync-google">Σύνδεση με Google</button></div>' : ''}
       ${authProviders.includes('password') ? `<form id="sync-email-form" class="sync-email-form" novalidate><input class="field-input" name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required><input class="field-input" name="password" type="password" autocomplete="current-password" placeholder="Κωδικός" aria-label="Κωδικός" minlength="6" required>
         <div class="settings-actions"><button class="button button-quiet" type="submit" name="mode" value="signin">Σύνδεση</button><button class="button button-quiet" type="submit" name="mode" value="signup">Νέος λογαριασμός</button><button class="text-button" type="submit" name="mode" value="reset">Ξέχασα τον κωδικό</button></div></form>` : ''}
-      <div class="settings-actions"><button class="button button-quiet" type="button" data-action="sync-invite" id="sync-invite-signed-out">＋ Πρόσκληση μέλους</button></div></section>`;
+      <div class="settings-actions"><button class="button button-quiet" type="button" data-action="sync-invite" id="sync-invite-signed-out">＋ Πρόσκληση μέλους</button></div>${renderInviteSettings()}</section>`;
   }
   const who = status.user?.email || status.user?.name || 'Συνδεδεμένος';
   const shared = status.householdId && status.user && status.householdId !== status.user.uid;
@@ -1147,6 +1185,7 @@ function renderSyncCard() {
     <p>Όσοι είναι στο ίδιο σπίτι βλέπουν και αλλάζουν τα ίδια: απόθεμα, λίστα αγορών, λογαριασμούς και έξοδα. Ό,τι αλλάζει ο ένας, το βλέπει ο άλλος σε λίγα δευτερόλεπτα.</p>
     ${Array.isArray(status.members) && status.members.length ? `<p class="field-hint" id="sync-members">${escapeHtml(t('Μέλη σε αυτό το σπίτι: {n}', { n: status.members.length }))}</p>` : ''}
     <div class="settings-actions"><button class="button button-quiet" type="button" data-action="sync-invite">＋ Πρόσκληση μέλους</button>${shared ? '<button class="button button-quiet" type="button" data-action="sync-leave">Αποχώρηση από το κοινό σπίτι</button>' : ''}<button class="button button-quiet" type="button" data-action="sync-signout">Αποσύνδεση</button></div>
+    ${renderInviteSettings()}
     <form id="sync-join-form" class="sync-join-form" novalidate><label class="field-label" for="sync-invite-code">Σου έδωσαν κωδικό πρόσκλησης; Γράψ' τον εδώ για να μπεις στο σπίτι τους.</label><input class="field-input" id="sync-invite-code" name="invite" placeholder="Κωδικός πρόσκλησης" autocomplete="off"><button class="button button-quiet" type="submit">Μπες στο σπίτι</button></form>
     <p class="field-hint">Όταν μπαίνεις σε άλλο σπίτι, τα προϊόντα αυτής της συσκευής προστίθενται στο κοινό απόθεμα.</p>
     <details class="relative-help" id="relative-help"><summary>Θέλεις να φροντίζεις την εφαρμογή για έναν δικό σου άνθρωπο (π.χ. γονιό);</summary>
@@ -4981,6 +5020,10 @@ function handleAction(button) {
   } else if (action === 'clear-pantry-status') { pantryStatus = ''; renderApp(); }
   else if (action === 'home-signin' || action === 'protect-signin') goToSignin();
   else if (action === 'protect-drive') driveConnect();
+  else if (action === 'family-invite') openFamilyInvite();
+  else if (action === 'invite-close') document.querySelector('#invite-dialog').close();
+  else if (action === 'invite-copy') copyInviteLink();
+  else if (action === 'invite-tip-dismiss') { writeKey(INVITE_DISMISS_KEY, '1'); renderApp(); }
   else if (action === 'tester-done') { writeKey(TESTER_KEY, '1'); renderApp(); }
   else if (action === 'protect-snooze') { writeKey(PROTECT_SNOOZE_KEY, String(snoozeUntilFrom())); renderApp(); }
   else if (action === 'sheet-signin') { pressFeedback(button); afterPaint(() => { closeProtectSheet(); goToSignin(); }); }

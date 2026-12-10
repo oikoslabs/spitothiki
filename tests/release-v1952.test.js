@@ -7,15 +7,15 @@ import { RECIPE_BATCHES } from '../src/recipe-data.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.52 release: version, cache v172 and the 2026-12-01 recipe batch', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.56"/);
+  assert.match(read('package.json'), /"version": "1\.9\.57"/);
   const html = read('index.html');
-  assert.equal((html.match(/data-no-i18n>1\.9\.56</g) || []).length, 2);
-  assert.match(html, /styles\.css\?v=176/);
-  assert.match(html, /src\/app\.js\?v=176/);
+  assert.equal((html.match(/data-no-i18n>1\.9\.57</g) || []).length, 2);
+  assert.match(html, /styles\.css\?v=177/);
+  assert.match(html, /src\/app\.js\?v=177/);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v176';/);
-  assert.match(sw, /styles\.css\?v=176'/);
-  assert.match(sw, /src\/app\.js\?v=176'/);
+  assert.match(sw, /CACHE_VERSION = 'v177';/);
+  assert.match(sw, /styles\.css\?v=177'/);
+  assert.match(sw, /src\/app\.js\?v=177'/);
   const batch = RECIPE_BATCHES['2026-12-01'];
   assert.equal(batch.length, 8);
   const recipes = batch.map((id) => BUILTIN_RECIPES.find((r) => r.id === id));
