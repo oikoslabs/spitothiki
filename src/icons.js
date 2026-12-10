@@ -51,6 +51,7 @@ const P = {
   carton: '<path d="M8 4h8v3l1 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l1-2z"/><path d="M11 4V2h2v2"/>',
   fish: '<path d="M6.5 12c4-6 9-8 15-6-1 5-3 8-7 10-2 1-4 1-6 0"/><path d="M3 9l3 3-3 3 1-3z"/><circle cx="16" cy="10" r=".8"/>',
   pepper: '<path d="M12 9c-4 1-7 6-5 11 4 2 9 0 11-5 1-3 0-6-2-7"/><path d="M12 9c1-3 4-4 5-3"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
   honey: '<path d="M8 7h8l2 5H6z"/><path d="M6 12h12v8a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M9 7V4h6v3"/>'
 };
 // emoji / glyph used by the app → icon name
@@ -61,7 +62,7 @@ export const ICON_FOR = {
   '🥛': 'milk', '🥬': 'leaf', '🍗': 'meat', '🌾': 'wheat', '🧊': 'snowflake', '🧽': 'sponge', '🧺': 'basket', '📦': 'package',
   '🍞': 'bread', '🥚': 'egg', '🧀': 'cheese', '🍫': 'chocolate', '🍷': 'wine', '🍺': 'beer', '🥫': 'can', '🍝': 'pasta',
   '🧂': 'salt', '🫒': 'olive', '🍼': 'bottle', '🐾': 'paw', '🐶': 'paw', '🧴': 'lotion', '🧻': 'paper', '💊': 'pill',
-  '🌿': 'sprout', '🍰': 'cake', '🥤': 'cup', '🧃': 'carton', '🐟': 'fish', '🌶️': 'pepper', '🍯': 'honey'
+  '🌿': 'sprout', '👥': 'users', '🍰': 'cake', '🥤': 'cup', '🧃': 'carton', '🐟': 'fish', '🌶️': 'pepper', '🍯': 'honey'
 };
 export const iconSvg = (glyph, size = 22) => {
   const name = ICON_FOR[glyph]; if (!name) return glyph;
