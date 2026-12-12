@@ -7,17 +7,17 @@ import { ICON_FOR, iconSvg } from '../src/icons.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.55 release: version, cache v175, product types use v2 line icons', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.57"/);
+  assert.match(read('package.json'), /"version": "1\.9\.58"/);
   const html = read('index.html');
-  assert.equal((html.match(/data-no-i18n>1\.9\.57</g) || []).length, 2);
-  assert.match(html, /styles\.css\?v=177/);
-  assert.match(html, /src\/app\.js\?v=177/);
-  assert.doesNotMatch(html, /v=177-preview/);
+  assert.equal((html.match(/data-no-i18n>1\.9\.58</g) || []).length, 2);
+  assert.match(html, /styles\.css\?v=178/);
+  assert.match(html, /src\/app\.js\?v=178/);
+  assert.doesNotMatch(html, /v=178-preview/);
   assert.doesNotMatch(html, /Σκολαρ|Skolarikis|Giannis |Γιάννης /);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v177';/);
-  assert.match(sw, /styles\.css\?v=177'/);
-  assert.match(sw, /src\/app\.js\?v=177'/);
+  assert.match(sw, /CACHE_VERSION = 'v178';/);
+  assert.match(sw, /styles\.css\?v=178'/);
+  assert.match(sw, /src\/app\.js\?v=178'/);
   const app = read('src/app.js');
   assert.match(app, /function typeIcon\(value, size = 20\)/);
   assert.match(app, /function typeMark\(value, size = 18\)/);

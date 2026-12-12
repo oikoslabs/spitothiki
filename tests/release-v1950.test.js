@@ -7,18 +7,18 @@ import { dictionaries } from '../src/i18n.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.50 release: version, cache v170, close-up toll receipts keep the camera open, updated guide', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.57"/);
+  assert.match(read('package.json'), /"version": "1\.9\.58"/);
   const html = read('index.html');
-  assert.equal((html.match(/data-no-i18n>1\.9\.57</g) || []).length, 2);
-  assert.match(html, /styles\.css\?v=177/);
-  assert.match(html, /src\/app\.js\?v=177/);
+  assert.equal((html.match(/data-no-i18n>1\.9\.58</g) || []).length, 2);
+  assert.match(html, /styles\.css\?v=178/);
+  assert.match(html, /src\/app\.js\?v=178/);
   assert.doesNotMatch(html, /v=170-preview/);
   assert.doesNotMatch(html, /Σκολαρ|Skolarikis|Giannis |Γιάννης /);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v177';/);
+  assert.match(sw, /CACHE_VERSION = 'v178';/);
   assert.doesNotMatch(sw, /CACHE_VERSION = 'v170-preview'/);
-  assert.match(sw, /styles\.css\?v=177'/);
-  assert.match(sw, /src\/app\.js\?v=177'/);
+  assert.match(sw, /styles\.css\?v=178'/);
+  assert.match(sw, /src\/app\.js\?v=178'/);
   const app = read('src/app.js');
   assert.match(app, /async function idleScanAssist/);
   assert.doesNotMatch(app, /async function idleScanFallback/);

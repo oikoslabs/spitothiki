@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 test('v1.9.25 release: version, cache bump, scan dialog INP fix', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.57"/);
-  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.57</g) || []).length, 2);
+  assert.match(read('package.json'), /"version": "1\.9\.58"/);
+  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.58</g) || []).length, 2);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v177';/);
+  assert.match(sw, /CACHE_VERSION = 'v178';/);
   const app = read('src/app.js');
   assert.match(app, /status\.textContent = t\('Ανοίγει η κάμερα…'\)/);
   assert.match(app, /adoptCamera\(requestCamera\(\), ac\.signal\)/);

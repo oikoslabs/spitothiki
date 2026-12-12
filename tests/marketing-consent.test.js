@@ -84,7 +84,7 @@ test('v1.9.18 bilingual strings + SW precache + version bump', () => {
   assert.equal(dictionaries.en[MARKETING_LABEL].includes('occasional news'), true);
   assert.equal(dictionaries.en[MARKETING_HINT].includes('Necessary service messages'), true);
   assert.match(read('sw.js'), /marketing-consent\.js/);
-  assert.match(read('sw.js'), /CACHE_VERSION = 'v177'/);
-  assert.match(read('package.json'), /"version": "1\.9\.57"/);
-  assert.match(read('index.html'), /1\.9\.57/);
+  assert.match(read('sw.js'), /CACHE_VERSION = 'v178'/);
+  assert.match(read('package.json'), /"version": "1\.9\.58"/);
+  assert.match(read('index.html'), /1\.9\.58/);
 });
