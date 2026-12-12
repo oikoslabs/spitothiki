@@ -15,6 +15,7 @@ import { CSV_EXPORT_EN } from './csv-export.js';
 import { BILL_PAY_EN } from './bill-pay.js';
 import { IOS_INSTALL_EN } from './ios-install.js';
 import { INVITE_EN } from './invite.js';
+import { WELCOME_EN } from './welcome.js';
 
 export const LANG_KEY = 'spitothiki:lang';
 export const LANGS = ['el', 'en'];
@@ -44,6 +45,7 @@ const EN = {
   ...BILL_PAY_EN,
   ...IOS_INSTALL_EN,
   ...INVITE_EN,
+  ...WELCOME_EN,
   "Κράτα ένα αντίγραφο των δεδομένων σου": "Keep a backup of your data",
   "Το τελευταίο αντίγραφο έγινε {date}.": "Your last backup was on {date}.",
   "Δεν έχεις κάνει ακόμα αντίγραφο. Αν αλλάξεις κινητό, θα το χρειαστείς.": "You have no backup yet. You will need one if you change phone.",

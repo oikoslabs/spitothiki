@@ -11,6 +11,7 @@ import { showSigninCard, shouldShowSigninPrompt, promptSeen, markPromptSeen, cou
 import { routeCode, parseStoreReceiptBarcode } from './scan-router.js';
 import { deleteReceipt, isStaleReceipt, listReceipts, receiptCategory, receiptItems, receiptMonths } from './receipts.js';
 import { PROTECT_SEEN_KEY, PROTECT_SNOOZE_KEY, authKnown, showProtectCard, showProtectSheet, snoozeUntilFrom, storageMode } from './protect.js';
+import { STARTER_ITEMS, WELCOME_CHOICES, addStarter, shouldShowWelcome, starterStatus, welcomeKey } from './welcome.js';
 import { BILL_PRESETS, ONBOARD_KEY, PRESETS_KEY, pendingPresets, shouldOnboard, hasData as hasAnyData, hasRealData } from './onboarding.js';
 import { applyDisplayPrefs, highContrast, setHighContrast, setTextSize, textSize } from './prefs.js';
 import { RECURRING_INTERVALS, applyRecurring, createRecurring, dueFromSnapshot, expirySnapshot, parseVoiceItems } from './features.js';
@@ -593,7 +594,7 @@ function maybeProtectSheet() {
   if (navigator.webdriver && !window.__spitoProtect) return; // automated tests opt in explicitly
   const dialog = document.querySelector('#protect-dialog');
   if (!dialog || dialog.open) return;
-  const onboarding = Boolean(document.querySelector('#onboard-dialog')?.open);
+  const onboarding = Boolean(document.querySelector('#onboard-dialog')?.open || document.querySelector('#welcome-dialog')?.open);
   if (!showProtectSheet({ ...protectOpts(), seen: Boolean(readKey(PROTECT_SEEN_KEY)), onboarding })) return;
   writeKey(PROTECT_SEEN_KEY, String(Date.now()));
   renderProtectSheet();
@@ -864,7 +865,7 @@ function renderPantryList() {
   });
   if (pantryStatus !== 'expiring') filtered.sort((a, b) => a.name.localeCompare(b.name, getLang()));
   count.textContent = t(filtered.length === 1 ? '{count} προϊόν' : '{count} προϊόντα', { count: filtered.length });
-  list.innerHTML = filtered.length ? filtered.map(renderInventoryCard).join('') : renderEmpty(state.items.length ? 'Δεν βρήκα προϊόντα' : 'Το απόθεμα είναι άδειο', state.items.length ? 'Δοκίμασε άλλη αναζήτηση ή κατηγορία.' : 'Πρόσθεσε τα πρώτα προϊόντα που έχεις στο σπίτι.', state.items.length ? 'clear-filters' : 'add-item', state.items.length ? 'Καθαρισμός φίλτρων' : 'Προσθήκη προϊόντος');
+  list.innerHTML = filtered.length ? filtered.map(renderInventoryCard).join('') : renderEmpty(state.items.length ? 'Δεν βρήκα προϊόντα' : 'Το απόθεμα είναι άδειο', state.items.length ? 'Δοκίμασε άλλη αναζήτηση ή κατηγορία.' : 'Πρόσθεσε τα πρώτα προϊόντα που έχεις στο σπίτι.', state.items.length ? 'clear-filters' : 'add-item', state.items.length ? 'Καθαρισμός φίλτρων' : 'Προσθήκη προϊόντος') + (state.items.length ? '' : starterOpenButton('stock'));
   translateDom(list);
   translateDom(count);
 }
@@ -969,7 +970,7 @@ function renderShopping() {
     <div class="suggest-chips" id="shopping-suggest" aria-label="Γρήγορες προτάσεις">${renderSuggestChips()}</div>
     <p class="form-error" id="shopping-error" role="alert" hidden></p>
     ${renderStoreBar()}
-    ${listSearchField('shopping-rows', state.shopping.length, 6)}<div class="shopping-list" id="shopping-rows">${state.shopping.length ? renderShoppingRows(pending, checked) : renderEmpty('Η λίστα είναι άδεια', 'Πρόσθεσε όσα χρειάζεσαι πριν πας για ψώνια.', 'focus-shopping', 'Γράψε το πρώτο προϊόν', '🛒')}</div></section>
+    ${listSearchField('shopping-rows', state.shopping.length, 6)}<div class="shopping-list" id="shopping-rows">${state.shopping.length ? renderShoppingRows(pending, checked) : renderEmpty('Η λίστα είναι άδεια', 'Πρόσθεσε όσα χρειάζεσαι πριν πας για ψώνια.', 'focus-shopping', 'Γράψε το πρώτο προϊόν', '🛒') + starterOpenButton('list')}</div></section>
     <aside class="panel shopping-summary"><span class="stat-icon">🛍️</span><h2>Μικρή υπενθύμιση</h2><p>Κράτησε τη λίστα απλή και πρόσθεσε μόνο ό,τι χρειάζεσαι.</p><div class="shopping-summary-list"><div class="summary-line"><span>Εκκρεμούν</span><strong>${pending.length}</strong></div><div class="summary-line"><span>Στο καλάθι</span><strong>${checked.length}</strong></div><div class="summary-line"><span>Στη συσκευή</span><strong>Ιδιωτικά</strong></div></div></aside></div>
     ${renderRecurringPanel()}`;
 }
@@ -1048,11 +1049,13 @@ function renderApp() {
   else if (activeView === 'guide') viewRoot.innerHTML = renderGuide();
   else viewRoot.innerHTML = renderSettings();
   if (activeView === 'pantry') renderPantryList();
+  if (firstHint && firstHint.view === activeView) viewRoot.insertAdjacentHTML('afterbegin', '<p class="first-hint" id="first-hint" role="status"><span aria-hidden="true">💡</span> ' + escapeHtml(t(firstHint.text)) + '</p>');
   translateDom(viewRoot);
   applyListSearch(viewRoot);
 }
 
 function navigate(view) {
+  if (firstHint && firstHint.view !== view) firstHint = null;
   if (!VIEWS.includes(view)) return;
   if (view !== activeView) for (const key of Object.keys(listQueries)) delete listQueries[key];
   activeView = view;
@@ -1081,6 +1084,7 @@ function openItemDialog(id = '') {
   itemForm.elements.barcode.value = existing?.barcode || '';
   document.querySelector('#barcode-status').textContent = '';
   document.querySelector('#dialog-title').textContent = t(existing ? 'Επεξεργασία προϊόντος' : 'Νέο προϊόν');
+  setFirstHint('#item-first-hint', '');
   itemDialog.showModal();
   requestAnimationFrame(() => document.querySelector('#item-name').focus());
 }
@@ -1151,7 +1155,7 @@ async function startSync() {
       },
       onNewHousehold: () => { sourceSignup(); },
       onRemote: (docs, before, me) => { if (notifySettings().listNotify) listNotices.push(shoppingChanges(before?.shopping || [], docs, me)); },
-      onStatus: (status) => { noteSignin(status); syncStatus = status; void refreshOwnerTestFlag(status); if (status.user) requestPersistentStorage(); ensureMyName(); if (activeView === 'settings' || activeView === 'overview' || activeView === 'insights') renderApp(); maybeProtectSheet(); takeSharedReceipt(); }
+      onStatus: (status) => { noteSignin(status); syncStatus = status; void refreshOwnerTestFlag(status); if (status.user) requestPersistentStorage(); ensureMyName(); if (activeView === 'settings' || activeView === 'overview' || activeView === 'insights') renderApp(); maybeProtectSheet(); maybeWelcome(); takeSharedReceipt(); }
     });
   } catch {
     syncStatus = { state: 'error', message: navigator.onLine === false ? 'Χωρίς σύνδεση: ο συγχρονισμός θα ξεκινήσει όταν επιστρέψει το internet.' : 'Δεν φόρτωσε το Firebase.' };
@@ -1591,13 +1595,142 @@ function finishOnboard(save, { demo = false, guide = false } = {}) {
     if (guide) { openGuide('start'); return; }
     if (save) showToast(onboardPicks.size ? t('Έτοιμο! Οι λογαριασμοί σου είναι στους Λογαριασμούς, για να τους προσθέσεις με ένα πάτημα.') : t('Έτοιμο!'));
     setTimeout(maybeProtectSheet, 300);
+    if (!demo && !guide) setTimeout(() => maybeWelcome(), 450);
   });
 }
+// ---------- v1.9.58: first-use welcome question + one-tap starter items ----------
+let welcomeStep = 'choose'; // 'choose' | 'starter'
+let starterTarget = 'stock'; // 'stock' | 'list'
+let starterTouched = 0; // how many chips were tapped since the panel opened
+let welcomeSession = false; // the question is offered at most once per page load
+let welcomeMoreOpen = false; // «Περισσότερες ρυθμίσεις» inside the single welcome window
+let firstHint = null; // { view, text }: one line shown at the top of the screen someone was sent to
+const welcomeDoneKey = () => welcomeKey(syncStatus?.user ? syncStatus.householdId : '');
+const starterOpenButton = (target) => '<div class="starter-open"><button class="button button-quiet" type="button" data-action="starter-open" data-target="' + target + '">' + escapeHtml(t('Διάλεξε από συνηθισμένα προϊόντα')) + '</button></div>';
+function setFirstHint(selector, text) {
+  const el = document.querySelector(selector);
+  if (!el) return;
+  el.textContent = text ? t(text) : '';
+  el.hidden = !text;
+}
+function renderWelcome() {
+  const body = document.querySelector('#welcome-body');
+  if (welcomeStep === 'starter') {
+    const status = starterStatus(state);
+    const key = starterTarget === 'list' ? 'list' : 'stock';
+    body.innerHTML = '<div class="dialog-heading"><div><p class="eyebrow">' + escapeHtml(t('ΞΕΚΙΝΑΜΕ')) + '</p><h2 id="welcome-title">' + escapeHtml(t('Τι έχεις σπίτι;')) + '</h2><p class="onboard-sub">' + escapeHtml(t('Πάτα ό,τι έχεις ή χρειάζεσαι. Μπαίνει αμέσως.')) + '</p></div><button class="icon-button" type="button" data-action="starter-done" aria-label="' + escapeHtml(t('Τέλος')) + '">×</button></div>'
+      + '<div class="theme-options starter-target" role="group" aria-label="' + escapeHtml(t('Πού να μπει;')) + '">' + [['stock', 'Στο απόθεμα'], ['list', 'Στη λίστα αγορών']].map(([v, l]) => '<button type="button" class="filter-chip ' + (starterTarget === v ? 'is-active' : '') + '" data-action="starter-target" data-target="' + v + '" aria-pressed="' + (starterTarget === v) + '">' + escapeHtml(t(l)) + '</button>').join('') + '</div>'
+      + '<div class="starter-chips" role="group" aria-label="' + escapeHtml(t('Συνηθισμένα προϊόντα')) + '">' + STARTER_ITEMS.map((s) => { const done = status[s.id][key]; return '<button type="button" class="starter-chip ' + (done ? 'is-done' : '') + '" data-action="starter-add" data-id="' + s.id + '" aria-pressed="' + done + '"><span aria-hidden="true">' + (done ? '✓' : s.emoji) + '</span> ' + escapeHtml(t(s.name)) + '</button>'; }).join('') + '</div>'
+      + '<div class="choice-actions onboard-actions"><button class="button button-primary" type="button" data-action="starter-done" id="starter-done">' + escapeHtml(t('Τέλος')) + '</button>' + (starterTarget === 'stock' ? '<button class="text-button" type="button" data-action="starter-custom">' + escapeHtml(t('＋ Άλλο προϊόν με ημερομηνία λήξης')) + '</button>' : '') + '</div>';
+  } else {
+    body.innerHTML = welcomeLangSwitch() + '<div class="dialog-heading"><div><p class="eyebrow">' + escapeHtml(t('ΚΑΛΩΣ ΗΡΘΕΣ')) + '</p><h2 id="welcome-title">' + escapeHtml(t('Τι θες να κάνεις πρώτα;')) + '</h2><p class="onboard-sub">' + escapeHtml(t('Διάλεξε ένα. Αλλάζει όποτε θες και δεν χάνεις τίποτα.')) + '</p></div><button class="icon-button" type="button" data-action="welcome-later" aria-label="' + escapeHtml(t('Αργότερα')) + '">×</button></div>'
+      + '<div class="welcome-choices">' + WELCOME_CHOICES.map((c) => '<button type="button" class="welcome-choice" data-action="welcome-choice" data-choice="' + c.id + '"><span class="welcome-icon" aria-hidden="true">' + c.icon + '</span><span class="welcome-text"><strong>' + escapeHtml(t(c.title)) + '</strong><small>' + escapeHtml(t(c.hint)) + '</small></span></button>').join('') + '</div>'
+      + welcomeMoreHtml()
+      + '<div class="choice-actions onboard-actions"><button class="text-button" type="button" data-action="welcome-later" id="welcome-later">' + escapeHtml(t('Αργότερα')) + '</button><button class="text-button" type="button" data-action="welcome-guide" id="welcome-guide">' + escapeHtml(t('Διάβασε τον οδηγό')) + '</button></div>';
+    body.querySelector('#welcome-more')?.addEventListener('toggle', (e) => { welcomeMoreOpen = e.target.open; });
+  }
+  translateDom(body);
+}
+// Compact ΕΛ / EN switch (the same choice the old «Καλώς ήρθες» dialog offered).
+function welcomeLangSwitch() {
+  const lang = getLang();
+  return '<div class="welcome-lang" role="group" aria-label="' + escapeHtml(t('Γλώσσα')) + '" data-no-i18n>' + [['el', 'ΕΛ'], ['en', 'EN']].map(([v, l]) => '<button type="button" class="welcome-lang-btn ' + (lang === v ? 'is-active' : '') + '" data-action="welcome-lang" data-lang="' + v + '" lang="' + v + '" aria-pressed="' + (lang === v) + '">' + l + '</button>').join('') + '</div>';
+}
+// The optional settings of the old first-run dialog (bills, text size, theme), folded away. Nothing is lost.
+function welcomeMoreHtml() {
+  const size = textSize();
+  const chip = (active, attrs, label) => '<button type="button" class="filter-chip ' + (active ? 'is-active' : '') + '" ' + attrs + ' aria-pressed="' + active + '">' + label + '</button>';
+  return '<details class="onboard-more welcome-more" id="welcome-more"' + (welcomeMoreOpen ? ' open' : '') + '><summary>' + escapeHtml(t('Περισσότερες ρυθμίσεις (προαιρετικά)')) + '</summary>'
+    + '<h3 class="settings-sub" id="wl-bills">' + escapeHtml(t('Ποιους λογαριασμούς έχεις;')) + '</h3><div class="theme-options onboard-bills" role="group" aria-labelledby="wl-bills">' + BILL_PRESETS.map((p) => chip(onboardPicks.has(p.id), 'data-action="welcome-bill" data-id="' + p.id + '"', p.icon + ' ' + escapeHtml(t(p.name)))).join('') + '</div>'
+    + '<h3 class="settings-sub" id="wl-size">' + escapeHtml(t('Μέγεθος γραμμάτων')) + '</h3><div class="theme-options size-options" role="group" aria-labelledby="wl-size">' + [['normal', 'Κανονικά'], ['large', 'Μεγάλα'], ['xlarge', 'Πολύ μεγάλα']].map(([v, l]) => chip(size === v, 'data-action="welcome-size" data-size="' + v + '"', escapeHtml(t(l)))).join('') + '</div>'
+    + '<h3 class="settings-sub" id="wl-theme">' + escapeHtml(t('Θέμα')) + '</h3><div class="theme-options" role="group" aria-labelledby="wl-theme">' + [['auto', 'Αυτόματο'], ['light', 'Φωτεινό'], ['dark', 'Σκούρο']].map(([v, l]) => chip(currentTheme() === v, 'data-action="welcome-theme" data-theme="' + v + '"', escapeHtml(t(l)))).join('') + '</div>'
+    + '<p class="field-hint">' + escapeHtml(t('Όλα αλλάζουν αργότερα από τις Ρυθμίσεις.')) + '</p></details>';
+}
+function showWelcomeDialog(step, target = 'stock') {
+  if (step === 'choose' && !document.querySelector('#welcome-dialog')?.open) { onboardPicks = new Set(billPresetIds()); welcomeMoreOpen = false; }
+  welcomeStep = step; starterTarget = target; starterTouched = 0;
+  renderWelcome();
+  const dialog = document.querySelector('#welcome-dialog');
+  toast.classList.remove('is-visible'); // the «Έτοιμο!» of the first-run dialog must not sit under this one
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector(step === 'starter' ? '.starter-chip' : '.welcome-choice')?.focus();
+}
+// Offered once per household, only while there is no real data, and only after sync has settled.
+function maybeWelcome(attempt = 0) {
+  if (welcomeSession) return;
+  if (navigator.webdriver && !window.__spitoOnboarding) return; // automated tests opt in explicitly
+  if (!shouldShowWelcome({ state, done: Boolean(readKey(welcomeDoneKey())), status: syncStatus })) return;
+  if (document.querySelector('dialog[open]')) { if (attempt < 6) setTimeout(() => maybeWelcome(attempt + 1), 1500); return; }
+  welcomeSession = true;
+  writeKey(ONBOARD_KEY, '1');
+  writeKey(welcomeDoneKey(), '1'); // remembered at once: it is never shown twice
+  showWelcomeDialog('choose');
+}
+function closeWelcome() {
+  // bill shortcuts chosen in «Περισσότερες ρυθμίσεις» are kept, like «Ξεκίνα» did in the old dialog
+  if (onboardPicks.size) writeKey(PRESETS_KEY, JSON.stringify([...onboardPicks])); // also when the window was left through the starter panel
+  document.querySelector('#welcome-dialog')?.close();
+}
+function finishStarter() {
+  const touched = starterTouched; const target = starterTarget;
+  closeWelcome();
+  afterPaint(() => {
+    if (touched && target === 'stock') { firstHint = { view: 'pantry', text: 'Για να σε ειδοποιώ πριν λήξουν, πάτα ✎ σε ένα προϊόν και βάλε ημερομηνία λήξης.' }; navigate('pantry'); }
+    else if (touched) navigate('shopping');
+    else renderApp();
+    setTimeout(maybeProtectSheet, 600);
+  });
+}
+function handleWelcomeAction(action, button) {
+  if (action === 'welcome-later') { closeWelcome(); return true; }
+  if (action === 'welcome-choice') {
+    const choice = button.dataset.choice;
+    if (choice === 'expiry') { showWelcomeDialog('starter', 'stock'); return true; }
+    closeWelcome();
+    afterPaint(() => {
+      if (choice === 'spend') runQuickAction('scan');
+      else if (choice === 'bills') { navigate('bills'); openBillDialog(); setFirstHint('#bill-first-hint', 'Γράψε τον λογαριασμό (π.χ. ΔΕΗ), το ποσό και πότε λήγει. Θα σου θυμίσω εγώ.'); }
+    });
+    return true;
+  }
+  if (action === 'welcome-lang') { changeLanguage(button.dataset.lang); renderWelcome(); document.querySelector('[data-action="welcome-lang"][data-lang="' + button.dataset.lang + '"]')?.focus(); return true; }
+  if (action === 'welcome-bill') { const id = button.dataset.id; if (onboardPicks.has(id)) onboardPicks.delete(id); else onboardPicks.add(id); renderWelcome(); document.querySelector('[data-action="welcome-bill"][data-id="' + id + '"]')?.focus(); return true; }
+  if (action === 'welcome-size') { setTextSize(button.dataset.size); renderWelcome(); document.querySelector('[data-action="welcome-size"][data-size="' + button.dataset.size + '"]')?.focus(); return true; }
+  if (action === 'welcome-theme') { setTheme(button.dataset.theme); renderWelcome(); document.querySelector('[data-action="welcome-theme"][data-theme="' + button.dataset.theme + '"]')?.focus(); return true; }
+  if (action === 'welcome-guide') { closeWelcome(); afterPaint(() => { renderApp(); openGuide('start'); }); return true; }
+  if (action === 'starter-open') { showWelcomeDialog('starter', button.dataset.target === 'list' ? 'list' : 'stock'); return true; }
+  if (action === 'starter-target') { starterTarget = button.dataset.target === 'list' ? 'list' : 'stock'; renderWelcome(); document.querySelector('[data-action="starter-target"][data-target="' + starterTarget + '"]')?.focus(); return true; }
+  if (action === 'starter-add') {
+    const id = button.dataset.id;
+    const result = addStarter(state, id, starterTarget, { createPantryItem, createShoppingItem });
+    if (result.added) {
+      state = result.state;
+      if (persist()) {
+        starterTouched += 1;
+        const name = STARTER_ITEMS.find((s) => s.id === id)?.name || '';
+        showToast(t(starterTarget === 'list' ? 'Μπήκε στη λίστα: {name}' : 'Μπήκε στο απόθεμα: {name}', { name: t(name) }), { ms: 1400 });
+      }
+    }
+    renderWelcome();
+    document.querySelector('.starter-chip[data-id="' + id + '"]')?.focus();
+    return true;
+  }
+  if (action === 'starter-done') { finishStarter(); return true; }
+  if (action === 'starter-custom') {
+    closeWelcome();
+    afterPaint(() => { renderApp(); openItemDialog(); setFirstHint('#item-first-hint', 'Βάλε το προϊόν και, αν έχει, την ημερομηνία λήξης. Θα σου πω πριν λήξει.'); });
+    return true;
+  }
+  return false;
+}
+
 function maybeOnboard() {
   if (navigator.webdriver && !window.__spitoOnboarding) return; // automated tests opt in explicitly
   const flag = readKey(ONBOARD_KEY);
   if (!flag && !shouldOnboard(state, flag)) { writeKey(ONBOARD_KEY, '1'); return; } // existing user with data: never
-  if (shouldOnboard(state, flag)) openOnboard();
+  // v1.9.58: no automatic old dialog for new users — the single welcome window («Τι θες να κάνεις πρώτα;») covers the first use.
+  // The old questions stay reachable from Settings → «Κάνε τις ερωτήσεις ξανά».
+  if (shouldOnboard(state, flag)) writeKey(ONBOARD_KEY, '1');
 }
 function renderBillPresets() {
   const pending = pendingPresets(billPresetIds(), state.bills || []);
@@ -3951,6 +4084,7 @@ function openRentBill() {
   requestAnimationFrame(() => form.elements.amount.focus());
 }
 function openBillDialog(id = '') {
+  setFirstHint('#bill-first-hint', '');
   const form = document.querySelector('#bill-form');
   form.reset(); form.dataset.importToken = '';
   const bill = (state.bills || []).find((entry) => entry.id === id);
@@ -4663,6 +4797,7 @@ async function submitReceiptExport(event) {
 
 function handleAction(button) {
   const { action, id } = button.dataset;
+  if (handleWelcomeAction(action, button)) return;
   if (action === 'add-item' && activeView === 'calendar') { startNewCalendarEvent(calendarDay); }
   else if (action === 'add-item') openItemDialog();
   else if (action === 'close-dialog') itemDialog.close();
@@ -5513,6 +5648,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 takeSharedFile();
 takeSharedReceipt();
 maybeOnboard();
+if (!document.querySelector('#onboard-dialog')?.open) maybeWelcome();
 
 function runDailyChecks() {
   if (runAutoList().changed) persist();
