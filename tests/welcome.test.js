@@ -118,3 +118,22 @@ test('welcome: no tracking, no personal name, nothing sent anywhere', () => {
   assert.doesNotMatch(src + read('index.html'), /Σκολαρ|Skolarikis|Giannis |Γιάννης /);
   assert.doesNotMatch(read('src/app.js').slice(read('src/app.js').indexOf('v1.9.58: first-use welcome'), read('src/app.js').indexOf('function maybeOnboard')), /fetch\(|sendBeacon|reportScan|sourceSignup/);
 });
+
+test('welcome: one window — the old first-run dialog no longer opens by itself, Settings still reopens it', () => {
+  const app = read('src/app.js');
+  assert.doesNotMatch(app, /if \(shouldOnboard\(state, flag\)\) openOnboard\(\);/);
+  assert.match(app, /if \(shouldOnboard\(state, flag\)\) writeKey\(ONBOARD_KEY, '1'\);/);
+  assert.match(app, /action === 'onboard-again'\) openOnboard\(\)/);
+});
+
+test('welcome: the single window keeps language, optional settings and the guide from the old dialog', () => {
+  const app = read('src/app.js');
+  const block = app.slice(app.indexOf('v1.9.58: first-use welcome'), app.indexOf('function maybeOnboard'));
+  assert.match(block, /function welcomeLangSwitch\(\)/);
+  assert.match(block, /data-action="welcome-lang" data-lang="/);
+  assert.match(block, /id="welcome-more"/);
+  for (const a of ['welcome-bill', 'welcome-size', 'welcome-theme', 'welcome-guide']) assert.ok(block.includes("action === '" + a + "'"), a);
+  assert.match(block, /BILL_PRESETS\.map/);
+  assert.match(block, /writeKey\(PRESETS_KEY, JSON\.stringify\(\[\.\.\.onboardPicks\]\)\)/);
+  assert.match(read('styles.css'), /\.welcome-lang \{/);
+});

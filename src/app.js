@@ -1603,6 +1603,7 @@ let welcomeStep = 'choose'; // 'choose' | 'starter'
 let starterTarget = 'stock'; // 'stock' | 'list'
 let starterTouched = 0; // how many chips were tapped since the panel opened
 let welcomeSession = false; // the question is offered at most once per page load
+let welcomeMoreOpen = false; // «Περισσότερες ρυθμίσεις» inside the single welcome window
 let firstHint = null; // { view, text }: one line shown at the top of the screen someone was sent to
 const welcomeDoneKey = () => welcomeKey(syncStatus?.user ? syncStatus.householdId : '');
 const starterOpenButton = (target) => '<div class="starter-open"><button class="button button-quiet" type="button" data-action="starter-open" data-target="' + target + '">' + escapeHtml(t('Διάλεξε από συνηθισμένα προϊόντα')) + '</button></div>';
@@ -1622,12 +1623,31 @@ function renderWelcome() {
       + '<div class="starter-chips" role="group" aria-label="' + escapeHtml(t('Συνηθισμένα προϊόντα')) + '">' + STARTER_ITEMS.map((s) => { const done = status[s.id][key]; return '<button type="button" class="starter-chip ' + (done ? 'is-done' : '') + '" data-action="starter-add" data-id="' + s.id + '" aria-pressed="' + done + '"><span aria-hidden="true">' + (done ? '✓' : s.emoji) + '</span> ' + escapeHtml(t(s.name)) + '</button>'; }).join('') + '</div>'
       + '<div class="choice-actions onboard-actions"><button class="button button-primary" type="button" data-action="starter-done" id="starter-done">' + escapeHtml(t('Τέλος')) + '</button>' + (starterTarget === 'stock' ? '<button class="text-button" type="button" data-action="starter-custom">' + escapeHtml(t('＋ Άλλο προϊόν με ημερομηνία λήξης')) + '</button>' : '') + '</div>';
   } else {
-    body.innerHTML = '<div class="dialog-heading"><div><p class="eyebrow">' + escapeHtml(t('ΞΕΚΙΝΑΜΕ')) + '</p><h2 id="welcome-title">' + escapeHtml(t('Τι θες να κάνεις πρώτα;')) + '</h2><p class="onboard-sub">' + escapeHtml(t('Διάλεξε ένα. Αλλάζει όποτε θες και δεν χάνεις τίποτα.')) + '</p></div><button class="icon-button" type="button" data-action="welcome-later" aria-label="' + escapeHtml(t('Αργότερα')) + '">×</button></div>'
+    body.innerHTML = welcomeLangSwitch() + '<div class="dialog-heading"><div><p class="eyebrow">' + escapeHtml(t('ΚΑΛΩΣ ΗΡΘΕΣ')) + '</p><h2 id="welcome-title">' + escapeHtml(t('Τι θες να κάνεις πρώτα;')) + '</h2><p class="onboard-sub">' + escapeHtml(t('Διάλεξε ένα. Αλλάζει όποτε θες και δεν χάνεις τίποτα.')) + '</p></div><button class="icon-button" type="button" data-action="welcome-later" aria-label="' + escapeHtml(t('Αργότερα')) + '">×</button></div>'
       + '<div class="welcome-choices">' + WELCOME_CHOICES.map((c) => '<button type="button" class="welcome-choice" data-action="welcome-choice" data-choice="' + c.id + '"><span class="welcome-icon" aria-hidden="true">' + c.icon + '</span><span class="welcome-text"><strong>' + escapeHtml(t(c.title)) + '</strong><small>' + escapeHtml(t(c.hint)) + '</small></span></button>').join('') + '</div>'
-      + '<div class="choice-actions onboard-actions"><button class="text-button" type="button" data-action="welcome-later" id="welcome-later">' + escapeHtml(t('Αργότερα')) + '</button></div>';
+      + welcomeMoreHtml()
+      + '<div class="choice-actions onboard-actions"><button class="text-button" type="button" data-action="welcome-later" id="welcome-later">' + escapeHtml(t('Αργότερα')) + '</button><button class="text-button" type="button" data-action="welcome-guide" id="welcome-guide">' + escapeHtml(t('Διάβασε τον οδηγό')) + '</button></div>';
+    body.querySelector('#welcome-more')?.addEventListener('toggle', (e) => { welcomeMoreOpen = e.target.open; });
   }
+  translateDom(body);
+}
+// Compact ΕΛ / EN switch (the same choice the old «Καλώς ήρθες» dialog offered).
+function welcomeLangSwitch() {
+  const lang = getLang();
+  return '<div class="welcome-lang" role="group" aria-label="' + escapeHtml(t('Γλώσσα')) + '" data-no-i18n>' + [['el', 'ΕΛ'], ['en', 'EN']].map(([v, l]) => '<button type="button" class="welcome-lang-btn ' + (lang === v ? 'is-active' : '') + '" data-action="welcome-lang" data-lang="' + v + '" lang="' + v + '" aria-pressed="' + (lang === v) + '">' + l + '</button>').join('') + '</div>';
+}
+// The optional settings of the old first-run dialog (bills, text size, theme), folded away. Nothing is lost.
+function welcomeMoreHtml() {
+  const size = textSize();
+  const chip = (active, attrs, label) => '<button type="button" class="filter-chip ' + (active ? 'is-active' : '') + '" ' + attrs + ' aria-pressed="' + active + '">' + label + '</button>';
+  return '<details class="onboard-more welcome-more" id="welcome-more"' + (welcomeMoreOpen ? ' open' : '') + '><summary>' + escapeHtml(t('Περισσότερες ρυθμίσεις (προαιρετικά)')) + '</summary>'
+    + '<h3 class="settings-sub" id="wl-bills">' + escapeHtml(t('Ποιους λογαριασμούς έχεις;')) + '</h3><div class="theme-options onboard-bills" role="group" aria-labelledby="wl-bills">' + BILL_PRESETS.map((p) => chip(onboardPicks.has(p.id), 'data-action="welcome-bill" data-id="' + p.id + '"', p.icon + ' ' + escapeHtml(t(p.name)))).join('') + '</div>'
+    + '<h3 class="settings-sub" id="wl-size">' + escapeHtml(t('Μέγεθος γραμμάτων')) + '</h3><div class="theme-options size-options" role="group" aria-labelledby="wl-size">' + [['normal', 'Κανονικά'], ['large', 'Μεγάλα'], ['xlarge', 'Πολύ μεγάλα']].map(([v, l]) => chip(size === v, 'data-action="welcome-size" data-size="' + v + '"', escapeHtml(t(l)))).join('') + '</div>'
+    + '<h3 class="settings-sub" id="wl-theme">' + escapeHtml(t('Θέμα')) + '</h3><div class="theme-options" role="group" aria-labelledby="wl-theme">' + [['auto', 'Αυτόματο'], ['light', 'Φωτεινό'], ['dark', 'Σκούρο']].map(([v, l]) => chip(currentTheme() === v, 'data-action="welcome-theme" data-theme="' + v + '"', escapeHtml(t(l)))).join('') + '</div>'
+    + '<p class="field-hint">' + escapeHtml(t('Όλα αλλάζουν αργότερα από τις Ρυθμίσεις.')) + '</p></details>';
 }
 function showWelcomeDialog(step, target = 'stock') {
+  if (step === 'choose' && !document.querySelector('#welcome-dialog')?.open) { onboardPicks = new Set(billPresetIds()); welcomeMoreOpen = false; }
   welcomeStep = step; starterTarget = target; starterTouched = 0;
   renderWelcome();
   const dialog = document.querySelector('#welcome-dialog');
@@ -1642,10 +1662,15 @@ function maybeWelcome(attempt = 0) {
   if (!shouldShowWelcome({ state, done: Boolean(readKey(welcomeDoneKey())), status: syncStatus })) return;
   if (document.querySelector('dialog[open]')) { if (attempt < 6) setTimeout(() => maybeWelcome(attempt + 1), 1500); return; }
   welcomeSession = true;
+  writeKey(ONBOARD_KEY, '1');
   writeKey(welcomeDoneKey(), '1'); // remembered at once: it is never shown twice
   showWelcomeDialog('choose');
 }
-function closeWelcome() { document.querySelector('#welcome-dialog')?.close(); }
+function closeWelcome() {
+  // bill shortcuts chosen in «Περισσότερες ρυθμίσεις» are kept, like «Ξεκίνα» did in the old dialog
+  if (onboardPicks.size) writeKey(PRESETS_KEY, JSON.stringify([...onboardPicks])); // also when the window was left through the starter panel
+  document.querySelector('#welcome-dialog')?.close();
+}
 function finishStarter() {
   const touched = starterTouched; const target = starterTarget;
   closeWelcome();
@@ -1668,6 +1693,11 @@ function handleWelcomeAction(action, button) {
     });
     return true;
   }
+  if (action === 'welcome-lang') { changeLanguage(button.dataset.lang); renderWelcome(); document.querySelector('[data-action="welcome-lang"][data-lang="' + button.dataset.lang + '"]')?.focus(); return true; }
+  if (action === 'welcome-bill') { const id = button.dataset.id; if (onboardPicks.has(id)) onboardPicks.delete(id); else onboardPicks.add(id); renderWelcome(); document.querySelector('[data-action="welcome-bill"][data-id="' + id + '"]')?.focus(); return true; }
+  if (action === 'welcome-size') { setTextSize(button.dataset.size); renderWelcome(); document.querySelector('[data-action="welcome-size"][data-size="' + button.dataset.size + '"]')?.focus(); return true; }
+  if (action === 'welcome-theme') { setTheme(button.dataset.theme); renderWelcome(); document.querySelector('[data-action="welcome-theme"][data-theme="' + button.dataset.theme + '"]')?.focus(); return true; }
+  if (action === 'welcome-guide') { closeWelcome(); afterPaint(() => { renderApp(); openGuide('start'); }); return true; }
   if (action === 'starter-open') { showWelcomeDialog('starter', button.dataset.target === 'list' ? 'list' : 'stock'); return true; }
   if (action === 'starter-target') { starterTarget = button.dataset.target === 'list' ? 'list' : 'stock'; renderWelcome(); document.querySelector('[data-action="starter-target"][data-target="' + starterTarget + '"]')?.focus(); return true; }
   if (action === 'starter-add') {
@@ -1698,7 +1728,9 @@ function maybeOnboard() {
   if (navigator.webdriver && !window.__spitoOnboarding) return; // automated tests opt in explicitly
   const flag = readKey(ONBOARD_KEY);
   if (!flag && !shouldOnboard(state, flag)) { writeKey(ONBOARD_KEY, '1'); return; } // existing user with data: never
-  if (shouldOnboard(state, flag)) openOnboard();
+  // v1.9.58: no automatic old dialog for new users — the single welcome window («Τι θες να κάνεις πρώτα;») covers the first use.
+  // The old questions stay reachable from Settings → «Κάνε τις ερωτήσεις ξανά».
+  if (shouldOnboard(state, flag)) writeKey(ONBOARD_KEY, '1');
 }
 function renderBillPresets() {
   const pending = pendingPresets(billPresetIds(), state.bills || []);

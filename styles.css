@@ -1750,3 +1750,12 @@ select.field-input { padding-right: 10px; }
 .starter-open { display: flex; justify-content: center; margin-top: 4px; }
 .first-hint { margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--green, #2f8f5b) 10%, var(--surface)); color: var(--ink); font-size: calc(14px * var(--text-scale, 1)); line-height: 1.35; }
 dialog .first-hint { margin: 0 0 10px; }
+
+/* v1.9.58 (preview): single welcome window — compact ΕΛ/EN switch and the folded optional settings. */
+.welcome-dialog { position: relative; }
+.welcome-lang { position: absolute; top: 14px; right: 58px; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); z-index: 1; }
+.welcome-lang-btn { min-width: 36px; min-height: 30px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: calc(12px * var(--text-scale, 1)); font-weight: 700; cursor: pointer; }
+.welcome-lang-btn.is-active { background: var(--green, #2d6b4c); color: #fff; }
+#welcome-dialog .dialog-heading > div { padding-right: 76px; }
+.welcome-more { margin: 10px 0 2px; }
+#welcome-later, #welcome-guide { min-height: 40px; }
