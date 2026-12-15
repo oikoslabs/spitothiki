@@ -51,7 +51,7 @@ import { DISPOSABLE_EMAIL_MSG, isDisposableEmail } from './disposable-email.js';
 import { MARKETING_HINT, MARKETING_LABEL, readMarketingCheckbox } from './marketing-consent.js';
 import { clearDriveKey, loadDriveKey, saveDriveKey } from './drive-key.js';
 import { applyReceiptEdit, receiptEditError } from './receipt-edit.js';
-import { addManualExpense, createManualExpense, guessManualCategory, manualCategory, parseAmount, shouldAskAmount } from './manual-expense.js';
+import { addManualExpense, createManualExpense, guessManualCategory, manualCategory, parseAmount, photoFailPrefill, shouldAskAmount } from './manual-expense.js';
 import { EXPENSE_CAT_DEFAULT_EMOJI, NO_CATEGORY, createExpenseCategory, deleteExpenseCategory, effectiveItemCategory, expenseCategories, expenseCategoryMonth, rememberedExpenseCategory, upsertExpenseCategory, visibleSpendRows } from './expense-cats.js';
 import { BACKUP_SNOOZE_KEY, LAST_BACKUP_KEY, backupReminderDue, dequeue, enqueue, hasData, loadQueue, saveQueue } from './offline.js';
 import { TRANSPORT_ICONS, TRANSPORT_TYPES, applyTransportRecurring, classifyReceipt, consumptionFor, createTransport, createTransportRecurring, fuelStats, mergeAadePhoto, pricePerLiter, transportMonth } from './transport.js';
@@ -59,7 +59,7 @@ import { EXTRA_DEFAULT_EMOJI, EXTRA_SUGGESTIONS, LEGACY_EXTRA_CATEGORIES, create
 import { getLang, locale, setLang, t, translateDom, untranslatedGreek } from './i18n.js';
 import { daysUntil, escapeHtml, expiryLabel, formatDate, localDateKey, readKey, writeKey } from './format.js';
 import { THEME_KEY, applyTheme, currentTheme, setTrueBlack, trueBlack } from './theme.js';
-import { initSource, sourceSignup, reportScan, applyOwnerTestStatus } from './source.js';
+import { initSource, sourceSignup, reportScan, applyOwnerTestStatus, scanFailReason } from './source.js';
 import { isOwnerEmail } from './owner.js';
 import { TESTER_KEY, TWA_SESSION_KEY, isAndroid, isPlayApp, showTesterCard, TESTER_GROUP_URL, TESTER_PLAY_URL } from './tester-card.js';
 import { INVITE_DISMISS_KEY, INVITE_URL, inviteMessage, shareInvite, showInviteTip, viberInviteUrl, whatsappInviteUrl } from './invite.js';
@@ -1343,7 +1343,7 @@ async function idleScanAssist({ dialog, status, qr, signal, onFound }) {
       if (code) { onFound({ code }); return; }
       if (i === 0) {
         try {
-          const { ocrReceipt } = await import('./receipt-photo.js');
+          const { ocrReceipt, photoError } = await import('./receipt-photo.js').catch((error) => { throw Object.assign(new Error(error?.message || 'Η αναγνώριση απέτυχε.'), { code: 'ocr_load' }); });
           const result = await ocrReceipt(file, { recognizeImpl: window.__spitoOcrMock, angles: [0] });
           if (!alive()) return;
           const toll = parseTollText(result?.text);
@@ -2124,6 +2124,10 @@ const photoButtons = (mode = '') => {
 
 async function loadReceiptPhoto(file) {
   if (!file) return;
+  // v1.9.60: anonymous duration + coarse fail reason for the scan count; what was read prefills manual entry on failure.
+  const photoStarted = Date.now();
+  const photoMs = () => Date.now() - photoStarted;
+  let photoRead = null;
   // Keep a scanned ΑΑΔΕ receipt so a second photo (for litres / station) can be merged with the QR total.
   const previous = (receiptState.receipt && receiptState.step !== 'start' && receiptState.step !== 'loading') ? { ...receiptState } : null;
   receiptState = { step: 'loading', photo: true, progress: '' };
@@ -2144,7 +2148,7 @@ async function loadReceiptPhoto(file) {
     toll = codes.map(parseTollBarcode).find(Boolean) || null;
   } catch {}
   try {
-    const { ocrReceipt } = await import('./receipt-photo.js');
+    const { ocrReceipt, photoError } = await import('./receipt-photo.js').catch((error) => { throw Object.assign(new Error(error?.message || 'Η αναγνώριση απέτυχε.'), { code: 'ocr_load' }); });
     const result = await ocrReceipt(file, {
       recognizeImpl: window.__spitoOcrMock, decodeImpl: window.__spitoBillCodesMock,
       onProgress: (m) => {
@@ -2154,6 +2158,7 @@ async function loadReceiptPhoto(file) {
           : m.status === 'orientation' ? t('Αναγνώριση κειμένου… (περιστροφή {angle}°)', { angle: m.angle }) : t('Φόρτωση αναγνώρισης κειμένου (μόνο την πρώτη φορά)…');
       }
     });
+    photoRead = result?.parsed || null;
     // 2) Toll receipt: barcode data (if read) + amount from the OCR text, or everything from the text
     //    (printed digits under a defective barcode, and/or station/date/amount lines). Prefer this
     //    even if the till-text parser also picked up a couple of lines.
@@ -2175,19 +2180,19 @@ async function loadReceiptPhoto(file) {
       const id = previous?.id || await receiptId(receipt, receipt.sourceUrl);
       const duplicate = (state.receipts || []).find((entry) => entry.id === id && !isStaleReceipt(entry, state));
       receiptState = { step: 'review', receipt, id, duplicate, photo: true, trip: tripForReceipt(state.trips || [], receipt), target: receiptTarget || previous?.target || '', guess: merged.guess, totalMismatch: merged.totalMismatch, photoTotal: merged.photoTotal };
-      reportScan({ receipt, text: result.text, success: true, via: 'photo', proxied: false });
+      reportScan({ receipt, text: result.text, success: true, via: 'photo', proxied: false, ms: photoMs() });
       renderReceipt();
       return;
     }
     const receipt = photo;
     if (!receipt.lines.length && !receipt.total) {
       if (link && !previous) { loadReceipt(link); return; }
-      throw new Error('Δεν βρέθηκαν είδη στη φωτογραφία. Δοκίμασε πιο καθαρή, ίσια λήψη με καλό φως.');
+      throw photoError('Δεν βρέθηκαν είδη στη φωτογραφία. Δοκίμασε πιο καθαρή, ίσια λήψη με καλό φως.', 'no_items_no_total');
     }
     const id = previous?.id || await receiptId(receipt, `photo:${receipt.issuerName}`);
     const duplicate = (state.receipts || []).find((entry) => entry.id === id);
     receiptState = { step: 'review', receipt, id, duplicate, photo: true, trip: tripForReceipt(state.trips || [], receipt), target: receiptTarget, guess: classifyReceipt(receipt, result.text) };
-    reportScan({ receipt, text: result.text, success: true, via: 'photo', proxied: false });
+    reportScan({ receipt, text: result.text, success: true, via: 'photo', proxied: false, ms: photoMs() });
   } catch (error) {
     if (toll) { tollToTransport(toll, 'photo'); return; }
     if (previous?.receipt) {
@@ -2195,7 +2200,9 @@ async function loadReceiptPhoto(file) {
       renderReceipt();
       return;
     }
-    reportScan({ receipt: {}, success: false, via: 'photo', proxied: false });
+    reportScan({ receipt: {}, success: false, via: 'photo', proxied: false, ms: photoMs(), reason: scanFailReason(error?.code) });
+    // v1.9.60: a failed photo goes straight to «Έξοδο με το χέρι», with whatever was read (date, shop) filled in.
+    if (receiptTarget !== 'transport') { openManualExpense(photoFailPrefill(photoRead, localDateKey())); return; }
     receiptState = { step: 'start', error: t(error.message || 'Η αναγνώριση απέτυχε.') };
   }
   renderReceipt();
@@ -2422,12 +2429,18 @@ function renderReceiptReview() {
 }
 
 // v1.8.0: «＋ Έξοδο με το χέρι»: amount, optional shop, date, expense category → saved like a receipt with only a total.
+function photoFailNote(m) {
+  const read = Boolean(m.amount || m.store || m.date);
+  return '<div class="alert-banner" id="manual-photo-note" role="status"><p>📸 <strong>' + escapeHtml(t('Δεν μπόρεσα να διαβάσω την απόδειξη από τη φωτογραφία.')) + '</strong></p><p>'
+    + escapeHtml(t(read ? 'Συμπλήρωσα ό,τι διάβασα. Γράψε το σύνολο της απόδειξης και πάτα «Αποθήκευση».' : 'Δεν πειράζει: γράψε απλώς το σύνολο της απόδειξης και πάτα «Αποθήκευση».')) + '</p></div>';
+}
 function renderReceiptManual() {
   const m = receiptState.manual || {};
   const stores = [...new Set((state.stores || []).map((s) => s.name).filter(Boolean))].slice(0, 50);
-  const note = m.reason === 'aade'
+  let note = m.reason === 'aade'
     ? `<p class="alert-banner" id="manual-aade-note" role="status">${escapeHtml(t('Αυτό το QR (ταμειακή μηχανή, ΑΑΔΕ) δεν έχει μέσα το ποσό ούτε τα είδη. Γράψε το σύνολο της απόδειξης.'))}</p>`
     : `<p class="field-hint" id="manual-note">${escapeHtml(t('Για ψώνια χωρίς απόδειξη: σούπερ μάρκετ, κρεοπωλείο, λαϊκή… Μετράει στα έξοδα του μήνα.'))}</p>`;
+  if (m.reason === 'photo') note = photoFailNote(m);
   const toTransport = receiptState.target === 'transport';
   const suggested = toTransport ? '' : rememberedCatFor(receiptState.receipt?.issuerVat, m.store || receiptState.receipt?.issuerName);
   const transport = !toTransport && m.reason === 'aade' && receiptState.receipt ? `<button class="button button-quiet" type="button" data-action="receipt-to-transport" id="manual-to-transport">🚗 ${escapeHtml(t('Είναι καύσιμα / διόδια'))}</button>` : '';
@@ -2442,7 +2455,8 @@ function renderReceiptManual() {
     ${receiptPaidCashRow(false, { id: 'manual-paid-cash' })}
     <p class="form-error" id="manual-error" role="alert" hidden></p>
     <div class="dialog-actions">${transport}<button class="button button-quiet" type="button" data-action="receipt-reset">${escapeHtml(t('Πίσω'))}</button><button class="button button-primary" type="submit" id="manual-save">${saveLabel}</button></div></form>
-    ${m.reason === 'aade' ? `<p class="field-hint">${escapeHtml(t(receiptState.target === 'transport' ? 'Το QR έχει το ποσό, όχι τα λίτρα. Βγάλε φωτογραφία την απόδειξη για λίτρα, τιμή/λίτρο και πρατήριο.' : 'Θες και τα είδη; Βγάλε φωτογραφία την απόδειξη:'))}</p>${photoButtons(receiptState.target === 'transport' ? 'fuel' : '')}` : ''}`;
+    ${m.reason === 'aade' ? `<p class="field-hint">${escapeHtml(t(receiptState.target === 'transport' ? 'Το QR έχει το ποσό, όχι τα λίτρα. Βγάλε φωτογραφία την απόδειξη για λίτρα, τιμή/λίτρο και πρατήριο.' : 'Θες και τα είδη; Βγάλε φωτογραφία την απόδειξη:'))}</p>${photoButtons(receiptState.target === 'transport' ? 'fuel' : '')}` : ''}`
+    + (m.reason === 'photo' ? '<p class="field-hint" id="manual-photo-retry">' + escapeHtml(t('Ή δοκίμασε ξανά με πιο καθαρή, ίσια λήψη και καλό φως:')) + '</p>' + photoButtons() : '');
 }
 // v1.8.4: product group («Είδος προϊόντος» since v1.8.6), same groups/emoji as the items of a scanned receipt.
 const groupOptions = (selected) => typeOptions(manualCategory(selected));

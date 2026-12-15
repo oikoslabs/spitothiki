@@ -66,6 +66,17 @@ export function addManualExpense(state, entry) {
 }
 
 // A scanned receipt that has neither items nor an amount (e.g. an ΑΑΔΕ cash-register QR we could not parse): ask for the amount instead of saving 0 €.
+// v1.9.60: a photo scan that could not be read opens manual entry; prefill what the OCR did find (never a future date).
+export function photoFailPrefill(parsed, today) {
+  const p = parsed || {};
+  const out = { reason: 'photo' };
+  if (Number(p.total) > 0 && Number(p.total) <= MANUAL_MAX) out.amount = (Math.round(Number(p.total) * 100) / 100).toFixed(2);
+  if (isDate(p.date) && (!today || p.date <= today)) out.date = p.date;
+  const store = String(p.issuerName || '').replace(/\s+/g, ' ').trim();
+  if ((store.match(/\p{L}/gu) || []).length >= 4) out.store = store.slice(0, 80);
+  return out;
+}
+
 export const needsAmount = (receipt) => Boolean(receipt) && !(receipt.lines || []).length && !(Number(receipt.total) > 0);
 // Always ask, including when the scan started from Μετακινήσεις — that path used to skip the form and show 0,00 €.
 export const shouldAskAmount = (receipt, { duplicate } = {}) => needsAmount(receipt) && !duplicate;

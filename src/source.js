@@ -153,6 +153,10 @@ export async function sourceSignup({ storage = globalThis.localStorage, send = s
 export const SCAN_KEY = 'spitothiki:pending-scans';
 export const SCAN_KINDS = ['supermarket', 'fuel', 'toll', 'other'];
 export const SCAN_VIA = ['aade', 'photo', 'direct', 'on-device', 'proxy', 'barcode'];
+// v1.9.60: optional coarse reason for a failed photo scan (a fixed word, never receipt text).
+export const SCAN_REASONS = ['no_items_no_total', 'image_load', 'ocr_load', 'ocr_error'];
+export const scanFailReason = (code) => (SCAN_REASONS.includes(code) ? code : 'ocr_error');
+const reasonField = (event = {}) => (event.success === false && SCAN_REASONS.includes(event.reason) ? { reason: event.reason } : {});
 const word = (v, max = 40) => String(v ?? '').replace(/[^\p{L}\p{N} ._:/-]/gu, '').trim().slice(0, max);
 const readScans = (storage) => { try { const rows = JSON.parse(storage.getItem(SCAN_KEY) || '[]'); return Array.isArray(rows) ? rows : []; } catch { return []; } };
 const writeScans = (storage, rows) => { try { storage.setItem(SCAN_KEY, JSON.stringify(rows.slice(0, 20))); } catch {} };
@@ -177,7 +181,7 @@ export async function sendScanEvent(event, { fetchImpl = globalThis.fetch, onlin
   const type = SCAN_KINDS.includes(event?.type) ? event.type : '';
   if (!online || !isStatsOrigin(origin) || !type || typeof event?.success !== 'boolean' || typeof fetchImpl !== 'function') return false;
   try {
-    const body = { type, store: word(event.store), success: event.success, via, ...scanTimingFields(event) };
+    const body = { type, store: word(event.store), success: event.success, via, ...scanTimingFields(event), ...reasonField(event) };
     if (isStatsTest({ origin, test })) body.t = 1;
     const res = await fetchImpl(STATS_URL, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'text/plain' }, credentials: 'omit', keepalive: true, referrerPolicy: 'no-referrer' });
     return Boolean(res?.ok);
@@ -198,11 +202,11 @@ export async function flushScans({ storage = globalThis.localStorage, sendScan =
 
 // Fire-and-forget. v1.9.39: ONE count per scan, also when the lookup went through the receipt proxy (via 'proxy';
 // the app marks its proxy lookups q=1 so the proxy no longer counts them as scans), plus optional timings.
-export async function reportScan({ receipt, text = '', success, via, proxied, cam, ms, torch } = {}, { storage = globalThis.localStorage, sendScan = sendScanEvent } = {}) {
+export async function reportScan({ receipt, text = '', success, via, proxied, cam, ms, torch, reason } = {}, { storage = globalThis.localStorage, sendScan = sendScanEvent } = {}) {
   try {
     const viaWord = proxied || via === 'proxy' ? 'proxy' : SCAN_VIA.includes(via) ? via : 'on-device';
     const found = classifyStore(receiptClassifyText(receipt, text), receiptScanHost(receipt));
-    const event = { type: found.type, store: found.store, success: Boolean(success), via: viaWord, ...scanTimingFields({ cam, ms, torch }) };
+    const event = { type: found.type, store: found.store, success: Boolean(success), via: viaWord, ...scanTimingFields({ cam, ms, torch }), ...reasonField({ success: Boolean(success), reason }) };
     if (await sendScan(event)) return true;
     writeScans(storage, [...readScans(storage), event]);
     return false;
