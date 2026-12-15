@@ -7,17 +7,17 @@ import { dictionaries } from '../src/i18n.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.39 release: version, cache v147, expense category on scanned receipt review', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.58"/);
-  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.58</g) || []).length, 2);
+  assert.match(read('package.json'), /"version": "1\.9\.59"/);
+  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.59</g) || []).length, 2);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=178/);
-  assert.match(html, /src\/app\.js\?v=178/);
+  assert.match(html, /styles\.css\?v=179/);
+  assert.match(html, /src\/app\.js\?v=179/);
   assert.doesNotMatch(html, /v=169-preview/);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v178';/);
+  assert.match(sw, /CACHE_VERSION = 'v179';/);
   assert.doesNotMatch(sw, /CACHE_VERSION = 'v147-preview'/);
-  assert.match(sw, /styles\.css\?v=178'/);
-  assert.match(sw, /src\/app\.js\?v=178'/);
+  assert.match(sw, /styles\.css\?v=179'/);
+  assert.match(sw, /src\/app\.js\?v=179'/);
   const app = read('src/app.js');
   assert.match(app, /function receiptReviewExpCatFields\(/);
   assert.match(app, /id="review-expcat"/);
