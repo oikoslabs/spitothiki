@@ -195,24 +195,33 @@ const score = (result) => result.parsed.lines.length * 25 + (result.parsed.date 
 
 // OCRs the photo, trying the other orientations when the upright read finds nothing useful.
 // `angles` lets a quick background read (live camera frame) stay on the upright pass only.
-export async function ocrReceipt(file, { onProgress, recognizeImpl, angles = [0, 90, 270, 180] } = {}) {
+export async function ocrReceipt(file, { onProgress, recognizeImpl, angles = [0, 90, 270, 180], budgetMs = PHOTO_BUDGET_MS, now } = {}) {
   const img = await loadImage(file);
   const recognize = recognizeImpl || (async (canvas) => {
     const worker = await getWorker(onProgress);
     const { data } = await worker.recognize(canvas, { rotateAuto: true });
     return { text: data.text, confidence: data.confidence };
   });
+  // v1.9.61: hard time budget — an unreadable photo used to try all 4 angles (up to ~2 min on slow phones,
+  // seen as 120000ms fails). After the budget we stop and return the best read so far (manual entry opens prefilled).
+  return ocrAngles((angle) => recognize(preprocess(img, angle)), angles, { onProgress, budgetMs, now });
+}
+
+export const PHOTO_BUDGET_MS = 35000;
+export async function ocrAngles(recognizeAt, angles = [0, 90, 270, 180], { onProgress, budgetMs = PHOTO_BUDGET_MS, now = () => Date.now() } = {}) {
+  const start = now();
   let best = null;
   for (const angle of angles) {
     onProgress?.({ status: 'orientation', angle });
     let read;
-    try { read = await recognize(preprocess(img, angle)); } catch (error) { throw error?.code ? error : photoError(error?.message || 'Η αναγνώριση απέτυχε.', 'ocr_error'); }
+    try { read = await recognizeAt(angle); } catch (error) { throw error?.code ? error : photoError(error?.message || 'Η αναγνώριση απέτυχε.', 'ocr_error'); }
     const { text, confidence } = read;
     const result = { angle, text, confidence, parsed: parseReceiptText(text) };
     if (!best || score(result) > score(best)) best = result;
     if (result.parsed.lines.length && confidence >= 60) break;
     // v1.9.60: an upright read that already found a total and a date (fuel, card slips) needs no other angles.
     if (result.parsed.total > 0 && result.parsed.date && confidence >= 40) break;
+    if (now() - start >= budgetMs) break;
   }
   return best;
 }

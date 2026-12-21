@@ -56,6 +56,7 @@ import { EXPENSE_CAT_DEFAULT_EMOJI, NO_CATEGORY, createExpenseCategory, deleteEx
 import { BACKUP_SNOOZE_KEY, LAST_BACKUP_KEY, backupReminderDue, dequeue, enqueue, hasData, loadQueue, saveQueue } from './offline.js';
 import { TRANSPORT_ICONS, TRANSPORT_TYPES, applyTransportRecurring, classifyReceipt, consumptionFor, createTransport, createTransportRecurring, fuelStats, mergeAadePhoto, pricePerLiter, transportMonth } from './transport.js';
 import { EXTRA_DEFAULT_EMOJI, EXTRA_SUGGESTIONS, LEGACY_EXTRA_CATEGORIES, createExtra, createExtraCategory, deleteExtraCategory, extraCategories, findExtraCategory, suggestEmoji, cleanEmoji, EXTRA_EMOJI_GROUPS, extrasMonth, extrasSummary, lastUnitPrice, quickExtra, setExtraQty, unitPrice } from './extras.js';
+import { showVersionNotice } from './version-notice.js';
 import { getLang, locale, setLang, t, translateDom, untranslatedGreek } from './i18n.js';
 import { daysUntil, escapeHtml, expiryLabel, formatDate, localDateKey, readKey, writeKey } from './format.js';
 import { THEME_KEY, applyTheme, currentTheme, setTrueBlack, trueBlack } from './theme.js';
@@ -5663,6 +5664,8 @@ takeSharedFile();
 takeSharedReceipt();
 maybeOnboard();
 if (!document.querySelector('#onboard-dialog')?.open) maybeWelcome();
+// v1.9.61: once-per-version «Νέα έκδοση» banner for existing users only (new users: version saved silently).
+setTimeout(() => { if (document.querySelector('#welcome-dialog')?.open || document.querySelector('#onboard-dialog')?.open) return; /* never on top of the welcome window; it shows on a later open */ try { showVersionNotice({ version: '1.9.61', existingUser: sourceHasData, lang: getLang() }); } catch { /* never block start-up */ } }, 1200);
 
 function runDailyChecks() {
   if (runAutoList().changed) persist();

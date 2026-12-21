@@ -7,7 +7,9 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const foldGreek = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '');
 const foldRe = (re) => new RegExp(foldGreek(re.source), 'i');
 const FUEL_RE = foldRe(/βενζ|αμόλυβδ|αμολυβδ|diesel|πετρέλαιο κίνησης|καυσιμ|unleaded|lpg|υγραέριο/i);
-const TOLL_RE = foldRe(/διόδι|διοδι|toll|αττική οδός|attiki odos|ολυμπία οδός|olympia odos|εγνατία οδός|νέα οδός|μορέας|moreas/i);
+const TOLL_RE = foldRe(/διόδι|διοδι|toll|αττική οδός|attiki odos|ολυμπία οδός|olympia odos|εγνατία|egnatia|νέα οδός|nea odos|κεντρική οδός|kentriki odos|μορέας|moreas/i);
+// v1.9.61: a known motorway operator is always a toll, even when OCR mangles the text (Latin O in ΟΔΟΣ) or it also has shop words.
+const TOLL_STORES = new Set(['Attiki Odos', 'Olympia Odos', 'Egnatia Odos', 'Nea Odos', 'Moreas', 'Kentriki Odos']);
 const SUPER_RE = foldRe(/super ?market|σούπερ|sklavenitis|masoutis|lidl|mymarket|kritikos|galaxias|bazaar|βασιλόπουλος|σκλαβενίτης|μασούτης/i);
 export const stripReceiptMarkup = (raw, max = 200000) => String(raw || '')
   .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -39,6 +41,6 @@ export function classifyStore(text, host) {
   for (const [k, v] of STORE_ENTRIES) if (new RegExp(`(^|[^a-zα-ω])${escapeRe(k)}([^a-zα-ω]|$)`).test(t)) { store = v; break; }
   const m = /epsilondigital-([a-z0-9]+)\./.exec(foldGreek(host || ''));
   if (!store && m) store = m[1];
-  const type = TOLL_RE.test(t) ? 'toll' : (FUEL_RE.test(t) || FUEL_STORES.has(store)) ? 'fuel' : (SUPER_RE.test(t) || SUPER_STORES.has(store)) ? 'supermarket' : 'other';
+  const type = (TOLL_RE.test(t) || TOLL_STORES.has(store)) ? 'toll' : (FUEL_RE.test(t) || FUEL_STORES.has(store)) ? 'fuel' : (SUPER_RE.test(t) || SUPER_STORES.has(store)) ? 'supermarket' : 'other';
   return { type, store };
 }

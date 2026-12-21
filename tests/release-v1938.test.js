@@ -7,17 +7,17 @@ import { dictionaries } from '../src/i18n.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.38 release: version, cache v146, Oikos Labs website link without a personal name', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.60"/);
-  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.60</g) || []).length, 2);
+  assert.match(read('package.json'), /"version": "1\.9\.61"/);
+  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.61</g) || []).length, 2);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=180/);
-  assert.match(html, /src\/app\.js\?v=180/);
+  assert.match(html, /styles\.css\?v=181/);
+  assert.match(html, /src\/app\.js\?v=181/);
   assert.doesNotMatch(html, /v=146-preview/);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v180';/);
+  assert.match(sw, /CACHE_VERSION = 'v181';/);
   assert.doesNotMatch(sw, /CACHE_VERSION = 'v146-preview'/);
-  assert.match(sw, /styles\.css\?v=180'/);
-  assert.match(sw, /src\/app\.js\?v=180'/);
+  assert.match(sw, /styles\.css\?v=181'/);
+  assert.match(sw, /src\/app\.js\?v=181'/);
   const app = read('src/app.js');
   assert.match(app, /https:\/\/oikoslabs\.github\.io/);
   assert.match(app, /t\('Ιστότοπος Oikos Labs'\)/);

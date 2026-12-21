@@ -7,18 +7,18 @@ import { dictionaries } from '../src/i18n.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.51 release: version, cache v171, Android-only dismissible Play tester invite, updated guide', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.60"/);
+  assert.match(read('package.json'), /"version": "1\.9\.61"/);
   const html = read('index.html');
-  assert.equal((html.match(/data-no-i18n>1\.9\.60</g) || []).length, 2);
-  assert.match(html, /styles\.css\?v=180/);
-  assert.match(html, /src\/app\.js\?v=180/);
-  assert.doesNotMatch(html, /v=180-preview/);
+  assert.equal((html.match(/data-no-i18n>1\.9\.61</g) || []).length, 2);
+  assert.match(html, /styles\.css\?v=181/);
+  assert.match(html, /src\/app\.js\?v=181/);
+  assert.doesNotMatch(html, /v=181-preview/);
   assert.doesNotMatch(html, /Σκολαρ|Skolarikis|Giannis |Γιάννης /);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v180';/);
+  assert.match(sw, /CACHE_VERSION = 'v181';/);
   assert.doesNotMatch(sw, /CACHE_VERSION = 'v171-preview'/);
-  assert.match(sw, /styles\.css\?v=180'/);
-  assert.match(sw, /src\/app\.js\?v=180'/);
+  assert.match(sw, /styles\.css\?v=181'/);
+  assert.match(sw, /src\/app\.js\?v=181'/);
   const app = read('src/app.js');
   assert.match(app, /data-action="tester-done"/);
   assert.match(app, /isAndroid\(navigator\.userAgent\)/);

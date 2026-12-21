@@ -1759,3 +1759,9 @@ dialog .first-hint { margin: 0 0 10px; }
 #welcome-dialog .dialog-heading > div { padding-right: 76px; }
 .welcome-more { margin: 10px 0 2px; }
 #welcome-later, #welcome-guide { min-height: 40px; }
+
+/* v1.9.61: once-per-version «Νέα έκδοση» notice */
+.version-notice { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 10px 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--green-soft); color: var(--ink); max-width: 100%; box-sizing: border-box; }
+.version-notice p { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 0.9rem; line-height: 1.35; overflow-wrap: anywhere; }
+.version-notice .button { flex: 0 0 auto; min-height: 36px; padding: 6px 12px; }
+:root[data-theme="dark"] .version-notice { background: var(--surface-soft); }

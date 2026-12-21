@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 test('v1.9.26 release: version, cache bump, menu/torch INP and receipt CLS', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.60"/);
-  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.60</g) || []).length, 2);
+  assert.match(read('package.json'), /"version": "1\.9\.61"/);
+  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.61</g) || []).length, 2);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v180';/);
+  assert.match(sw, /CACHE_VERSION = 'v181';/);
   const app = read('src/app.js');
   assert.match(app, /action === 'open-menu'/);
   assert.match(app, /pressFeedback\(button\)/);
