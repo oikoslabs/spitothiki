@@ -5,7 +5,7 @@
 // Fire-and-forget: never blocks the app, never shows an error; offline = try again on a later open.
 import { classifyStore, receiptClassifyText } from './receipt-store.js';
 export const STATS_URL = 'https://spitothiki-stats.cornerstore553.workers.dev/e';
-export const SOURCES = ['tiktok', 'facebook', 'instagram', 'telegram', 'viber', 'reddit', 'pinterest', 'sofisstore', 'play', 'pwastore', 'invite'];
+export const SOURCES = ['tiktok', 'facebook', 'instagram', 'telegram', 'viber', 'reddit', 'pinterest', 'sofisstore', 'play', 'pwastore', 'invite', 'vibez'];
 export const SOURCE_WORDS = [...SOURCES, 'other', 'direct', 'existing'];
 export const EVENT_TYPES = ['visit', 'signup'];
 // v1.8.9: 'play' = opened from the Google Play app (Android, start address /?src=play).
@@ -92,8 +92,9 @@ export function receiptScanHost(receipt) {
 export function parseSource(search = '', pathname = '/') {
   const params = new URLSearchParams(String(search || ''));
   const short = String(pathname || '').match(SHORT_PATH)?.[1] || '';
-  const raw = (params.get('src') || params.get('utm_source') || short).trim().toLowerCase();
+  let raw = (params.get('src') || params.get('utm_source') || short).trim().toLowerCase();
   if (!raw) return 'direct';
+  if (raw === 'vibez.gr' || raw === 'vibez_gr' || raw === 'vibezgr') raw = 'vibez'; // vibez.gr directory adds utm_source=vibez.gr
   return SOURCES.includes(raw) ? raw : 'other';
 }
 

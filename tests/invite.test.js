@@ -53,6 +53,6 @@ test('invite: stats source word is allowed (client + short link)', () => {
   assert.ok(SOURCES.includes('invite'));
   assert.equal(parseSource('?src=invite'), 'invite');
   assert.equal(parseSource('', '/invite'), 'invite');
-  assert.match(read('firebase.json'), /pwastore\|invite\)/);
-  assert.match(read('sw.js'), /pwastore\|invite\)/);
+  assert.match(read('firebase.json'), /pwastore\|invite[|)]/);
+  assert.match(read('sw.js'), /pwastore\|invite[|)]/);
 });

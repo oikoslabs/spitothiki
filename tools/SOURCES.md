@@ -16,10 +16,11 @@ dataset `spitothiki_sources` (blob1 = type, blob2 = source). Χωρίς IP, συ
 | SofisStore | https://spitothiki.web.app/?src=sofisstore (και το παλιό `?utm_source=sofisstore`) |
 | Google Play | https://spitothiki.web.app/?src=play |
 | PWAStore | https://spitothiki.web.app/?src=pwastore |
+| Vibez (vibez.gr adds utm_source=vibez.gr) | https://spitothiki.web.app/?src=vibez |
 
 ## Σύντομα links (v1.8.3) — για όπου το link δεν πατιέται (π.χ. TikTok bio)
 
-`spitothiki.web.app/tiktok`, `/facebook`, `/instagram`, `/telegram`, `/viber`, `/reddit`, `/pinterest`, `/sofisstore`, `/play`, `/pwastore`.
+`spitothiki.web.app/tiktok`, `/facebook`, `/instagram`, `/telegram`, `/viber`, `/reddit`, `/pinterest`, `/sofisstore`, `/play`, `/pwastore`, `/vibez`.
 Κεφαλαία/μικρά δεν πειράζουν (`/TikTok`, `/TIKTOK`), ούτε η κάθετος στο τέλος. Το Firebase Hosting κάνει 302 → `/?src=<λέξη>`
 (firebase.json `redirects`), offline το ίδιο κάνει ο service worker, και η εφαρμογή διαβάζει και το path ως εφεδρεία.
 Μετράνε ακριβώς σαν το `?src=` (μία φορά ανά συσκευή, η διεύθυνση γίνεται `/`).
