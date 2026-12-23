@@ -5,7 +5,7 @@ import { SOURCES, SOURCE_KEY, SCAN_KEY, cleanUrl, initSource, isStatsOrigin, isP
 const memory = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
 
 test('source: allowlist, case, utm_source=sofisstore, unknown -> other, none -> direct', () => {
-  assert.deepEqual(SOURCES, ['tiktok', 'facebook', 'instagram', 'telegram', 'viber', 'reddit', 'pinterest', 'sofisstore', 'play', 'pwastore', 'invite', 'vibez']);
+  assert.deepEqual(SOURCES, ['tiktok', 'facebook', 'instagram', 'telegram', 'viber', 'reddit', 'pinterest', 'sofisstore', 'play', 'pwastore', 'invite', 'vibez', 'eftiaksa']);
   for (const s of SOURCES) assert.equal(parseSource(`?src=${s}`), s);
   assert.equal(parseSource('?src=TikTok'), 'tiktok');
   assert.equal(parseSource('?utm_source=sofisstore&utm_medium=link'), 'sofisstore');
@@ -237,4 +237,14 @@ test('source: vibez.gr directory links count as vibez', () => {
   assert.equal(parseSource('?src=vibez'), 'vibez');
   assert.equal(parseSource('', '/vibez'), 'vibez');
   assert.equal(parseSource('?utm_source=vibez.com'), 'other');
+});
+
+test('source: eftiaksa.gr directory links count as eftiaksa', () => {
+  assert.equal(parseSource('?utm_source=eftiaksa.gr&utm_medium=referral&utm_campaign=project_directory'), 'eftiaksa');
+  assert.equal(parseSource('?utm_source=Eftiaksa.GR'), 'eftiaksa');
+  for (const v of ['www.eftiaksa.gr', 'eftiaksa_gr', 'eftiaksagr', 'eftiaxa', 'eftiaxa.gr']) assert.equal(parseSource('?utm_source=' + v), 'eftiaksa');
+  assert.equal(parseSource('?src=eftiaksa'), 'eftiaksa');
+  assert.equal(parseSource('', '/eftiaksa'), 'eftiaksa');
+  assert.equal(parseSource('', '/EFTIAKSA/'), 'eftiaksa');
+  assert.equal(parseSource('?utm_source=eftiaksa.com'), 'other');
 });
