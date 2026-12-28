@@ -5665,7 +5665,7 @@ takeSharedReceipt();
 maybeOnboard();
 if (!document.querySelector('#onboard-dialog')?.open) maybeWelcome();
 // v1.9.61: once-per-version «Νέα έκδοση» banner for existing users only (new users: version saved silently).
-setTimeout(() => { if (document.querySelector('#welcome-dialog')?.open || document.querySelector('#onboard-dialog')?.open) return; /* never on top of the welcome window; it shows on a later open */ try { showVersionNotice({ version: '1.9.61', existingUser: sourceHasData, lang: getLang() }); } catch { /* never block start-up */ } }, 1200);
+setTimeout(() => { if (document.querySelector('#welcome-dialog')?.open || document.querySelector('#onboard-dialog')?.open) return; /* never on top of the welcome window; it shows on a later open */ try { showVersionNotice({ version: '1.9.62', existingUser: sourceHasData, lang: getLang() }); } catch { /* never block start-up */ } }, 1200);
 
 function runDailyChecks() {
   if (runAutoList().changed) persist();
