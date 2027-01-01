@@ -10,8 +10,8 @@ export function versionNotice(seen, current, existingUser) {
 
 export function versionNoticeText(version, lang = 'el') {
   return lang === 'en'
-    ? { msg: `New version ${version} — 8 new recipes in “What should I cook”`, ok: 'OK' }
-    : { msg: `Νέα έκδοση ${version} — 8 νέες συνταγές στο «Τι να μαγειρέψω».`, ok: 'Εντάξει' };
+    ? { msg: `New version ${version} — “Today” home view and add receipt items to pantry.`, ok: 'OK' }
+    : { msg: `Νέα έκδοση ${version} — Αρχική «Σήμερα» και πέρασμα ειδών από απόδειξη στην αποθήκη.`, ok: 'Εντάξει' };
 }
 
 export function showVersionNotice({ version, existingUser, lang = 'el', storage = globalThis.localStorage, doc = globalThis.document }) {

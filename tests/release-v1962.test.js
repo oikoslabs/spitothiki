@@ -8,21 +8,21 @@ import { versionNoticeText } from '../src/version-notice.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.62 release: version, cache v182, updated Help and «Τι νέο»', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.63"/);
+  assert.match(read('package.json'), /"version": "1\.9\.64"/);
   const html = read('index.html');
-  assert.equal((html.match(/data-no-i18n>1\.9\.63</g) || []).length, 2);
-  assert.match(html, /styles\.css\?v=183/);
-  assert.match(html, /src\/app\.js\?v=183/);
+  assert.equal((html.match(/data-no-i18n>1\.9\.64</g) || []).length, 2);
+  assert.match(html, /styles\.css\?v=184/);
+  assert.match(html, /src\/app\.js\?v=184/);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v183';/);
-  assert.match(sw, /styles\.css\?v=183'/);
-  assert.match(sw, /src\/app\.js\?v=183'/);
-  assert.match(read('src/app.js'), /showVersionNotice\(\{ version: '1\.9\.63'/);
-  assert.match(versionNoticeText('1.9.63').msg, /^Νέα έκδοση 1\.9\.63 — 8 νέες συνταγές/);
-  assert.match(versionNoticeText('1.9.63', 'en').msg, /^New version 1\.9\.63 — 8 new recipes/);
+  assert.match(sw, /CACHE_VERSION = 'v184';/);
+  assert.match(sw, /styles\.css\?v=184'/);
+  assert.match(sw, /src\/app\.js\?v=184'/);
+  assert.match(read('src/app.js'), /showVersionNotice\(\{ version: '1\.9\.64'/);
+  assert.match(versionNoticeText('1.9.64').msg, /^Νέα έκδοση 1\.9\.64 — Αρχική «Σήμερα»/);
+  assert.match(versionNoticeText('1.9.64', 'en').msg, /^New version 1\.9\.64 — “Today” home view/);
 
   const whats = GUIDE_SECTIONS.find((s) => s.id === 'whats-new');
-  assert.equal(whats.title, 'Τι νέο στην 1.9.63');
+  assert.equal(whats.title, 'Τι νέο στην 1.9.64');
   const text = [whats.intro, ...whats.bullets].join('\n');
   for (const needle of ['1.9.62', '1.9.61', '1.9.60', '1.9.59', '1.9.58', '1.9.57', '1.9.53', 'Εγνατίας Οδού', 'Καθαρό μαύρο (AMOLED)', 'Πλήρωσε', 'Κάλεσε την οικογένειά σου', '16 νέες συνταγές']) {
     assert.ok(text.includes(needle), `whats-new missing: ${needle}`);

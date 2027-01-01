@@ -15,28 +15,29 @@ export function normalizeHome(ids) {
 // older saved custom layouts (plain arrays). Hidden only when the saved object has guide: false.
 // «insights» is the «Τι άλλαξε αυτόν τον μήνα» card: on by default the same way; hidden only when insights: false.
 export function parseHomeState(raw) {
-  if (raw == null || raw === '') return { ids: [...DEFAULT_HOME], guide: true, insights: true, budget: true, calendar: true };
+  if (raw == null || raw === '') return { ids: [...DEFAULT_HOME], guide: true, insights: true, budget: true, calendar: true, today: true };
   try {
     const v = JSON.parse(raw);
-    if (Array.isArray(v)) return { ids: normalizeHome(v), guide: true, insights: true, budget: true, calendar: true };
+    if (Array.isArray(v)) return { ids: normalizeHome(v), guide: true, insights: true, budget: true, calendar: true, today: true };
     if (v && typeof v === 'object') {
       const ids = Array.isArray(v.ids) ? normalizeHome(v.ids) : [...DEFAULT_HOME];
-      return { ids, guide: v.guide !== false, insights: v.insights !== false, budget: v.budget !== false, calendar: v.calendar !== false };
+      return { ids, guide: v.guide !== false, insights: v.insights !== false, budget: v.budget !== false, calendar: v.calendar !== false, today: v.today !== false };
     }
   } catch {}
-  return { ids: [...DEFAULT_HOME], guide: true, insights: true, budget: true, calendar: true };
+  return { ids: [...DEFAULT_HOME], guide: true, insights: true, budget: true, calendar: true, today: true };
 }
 export function parseHome(raw) {
   return parseHomeState(raw).ids;
 }
-export function serializeHome({ ids, guide, insights, budget, calendar }) {
+export function serializeHome({ ids, guide, insights, budget, calendar, today }) {
   const list = normalizeHome(ids);
   const showGuide = guide !== false;
   const showInsights = insights !== false;
   const showBudget = budget !== false;
   const showCalendar = calendar !== false;
-  if (JSON.stringify(list) === JSON.stringify(DEFAULT_HOME) && showGuide && showInsights && showBudget && showCalendar) return null;
-  return JSON.stringify({ ids: list, guide: showGuide, insights: showInsights, budget: showBudget, calendar: showCalendar });
+  const showToday = today !== false;
+  if (JSON.stringify(list) === JSON.stringify(DEFAULT_HOME) && showGuide && showInsights && showBudget && showCalendar && showToday) return null;
+  return JSON.stringify({ ids: list, guide: showGuide, insights: showInsights, budget: showBudget, calendar: showCalendar, today: showToday });
 }
 export function toggleHome(ids, id, on) {
   if (!VALID.has(id)) return normalizeHome(ids);
@@ -44,4 +45,4 @@ export function toggleHome(ids, id, on) {
   return normalizeHome(on ? [...rest, id] : rest);
 }
 export const isDefaultHome = (ids) => JSON.stringify(normalizeHome(ids)) === JSON.stringify(DEFAULT_HOME);
-export const isDefaultHomeState = ({ ids, guide, insights, budget, calendar }) => isDefaultHome(ids) && guide !== false && insights !== false && budget !== false && calendar !== false;
+export const isDefaultHomeState = ({ ids, guide, insights, budget, calendar, today }) => isDefaultHome(ids) && guide !== false && insights !== false && budget !== false && calendar !== false && today !== false;
