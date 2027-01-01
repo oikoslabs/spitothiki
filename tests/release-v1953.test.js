@@ -7,18 +7,18 @@ import { BILL_PAID_NEXT, BILL_PAID_ONCE } from '../src/bills.js';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.53 release: version, cache v173, clean UI, bill Pay, pwastore', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.63"/);
+  assert.match(read('package.json'), /"version": "1\.9\.64"/);
   const html = read('index.html');
-  assert.equal((html.match(/data-no-i18n>1\.9\.63</g) || []).length, 2);
-  assert.match(html, /styles\.css\?v=183/);
-  assert.match(html, /src\/app\.js\?v=183/);
-  assert.doesNotMatch(html, /v=182-preview/);
+  assert.equal((html.match(/data-no-i18n>1\.9\.64</g) || []).length, 2);
+  assert.match(html, /styles\.css\?v=184/);
+  assert.match(html, /src\/app\.js\?v=184/);
+  assert.doesNotMatch(html, /v=184-preview/);
   assert.doesNotMatch(html, /Σκολαρ|Skolarikis|Giannis |Γιάννης /);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v183';/);
+  assert.match(sw, /CACHE_VERSION = 'v184';/);
   assert.doesNotMatch(sw, /CACHE_VERSION = 'v172-preview'/);
-  assert.match(sw, /styles\.css\?v=183'/);
-  assert.match(sw, /src\/app\.js\?v=183'/);
+  assert.match(sw, /styles\.css\?v=184'/);
+  assert.match(sw, /src\/app\.js\?v=184'/);
   assert.match(sw, /src\/bill-pay\.js/);
   assert.match(sw, /src\/icons\.js/);
   assert.match(sw, /pwastore/);

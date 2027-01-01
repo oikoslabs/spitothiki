@@ -5,17 +5,17 @@ import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.44 release: version, cache v160, more supermarket and fuel chains in scan counts', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.63"/);
-  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.63</g) || []).length, 2);
+  assert.match(read('package.json'), /"version": "1\.9\.64"/);
+  assert.equal((read('index.html').match(/data-no-i18n>1\.9\.64</g) || []).length, 2);
   const html = read('index.html');
-  assert.match(html, /styles\.css\?v=183/);
-  assert.match(html, /src\/app\.js\?v=183/);
+  assert.match(html, /styles\.css\?v=184/);
+  assert.match(html, /src\/app\.js\?v=184/);
   assert.doesNotMatch(html, /v=169-preview/);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v183';/);
+  assert.match(sw, /CACHE_VERSION = 'v184';/);
   assert.doesNotMatch(sw, /CACHE_VERSION = 'v163-preview'/);
-  assert.match(sw, /styles\.css\?v=183'/);
-  assert.match(sw, /src\/app\.js\?v=183'/);
+  assert.match(sw, /styles\.css\?v=184'/);
+  assert.match(sw, /src\/app\.js\?v=184'/);
   assert.match(sw, /more supermarket and fuel chains/);
   const store = read('src/receipt-store.js');
   assert.match(store, /'Market In'/);

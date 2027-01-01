@@ -32,6 +32,8 @@ import { addCartItem, budgetState, createTrip, finishTrip, lastPrice, lineTotal,
 import { VM_MODES, interpretCode } from './gs1.js';
 import { initBackToTop } from './back-to-top.js';
 import { HOME_KEY, HOME_OPTIONS, DEFAULT_HOME, parseHomeState, serializeHome, toggleHome } from './home-actions.js';
+import { todaySummary } from './today.js';
+import { applyReceiptToPantry, extractStockCandidates, matchPantryItem, readReceiptStockPrompt, setReceiptStockPrompt } from './receipt-stock.js';
 import { insightChange, insightShort, insightText, monthInsights, spendSlices } from './month-insights.js';
 import { NOTICE_KEY, activeBudget, budgetReport, createBudget, hasBudget, monthSpend, shouldNotify } from './budget.js';
 import { EPAY_ID, activeEpayTarget, createEpayTarget, epaymentReport, isMarkedCash, paidCashWrite, paymentFromMethods } from './epayment-target.js';
@@ -757,17 +759,97 @@ const HOME_GROUPS = [
   { title: 'Έξοδα', ids: ['scan', 'manual', 'receipt', 'extra', 'transport', 'bill', 'rent'] },
   { title: 'Σπίτι & ψώνια', ids: ['list', 'product', 'cart', 'cook', 'calendar'] }
 ];
-const homeState = () => { try { return parseHomeState(localStorage.getItem(HOME_KEY)); } catch { return { ids: [...DEFAULT_HOME], guide: true, insights: true, budget: true, calendar: true }; } };
+const homeState = () => { try { return parseHomeState(localStorage.getItem(HOME_KEY)); } catch { return { ids: [...DEFAULT_HOME], guide: true, insights: true, budget: true, calendar: true, today: true }; } };
 const homeIds = () => homeState().ids;
-function saveHome(ids, guide = homeState().guide, insights = homeState().insights, budget = homeState().budget, calendar = homeState().calendar) {
+function saveHome(ids, guide = homeState().guide, insights = homeState().insights, budget = homeState().budget, calendar = homeState().calendar, today = homeState().today) {
   try {
-    const raw = serializeHome({ ids, guide: guide !== false, insights: insights !== false, budget: budget !== false, calendar: calendar !== false });
+    const raw = serializeHome({ ids, guide: guide !== false, insights: insights !== false, budget: budget !== false, calendar: calendar !== false, today: today !== false });
     if (raw == null) localStorage.removeItem(HOME_KEY); else localStorage.setItem(HOME_KEY, raw);
   } catch {}
 }
 function renderHomeGuide() {
   if (!homeState().guide) return '';
   return `<button class="home-guide-link" type="button" data-action="open-guide" data-section="start" id="home-guide"><span aria-hidden="true">${iconSvg('📖', 20)}</span> ${escapeHtml(t('Οδηγός χρήσης'))}</button>`;
+}
+function renderHomeToday() {
+  if (!homeState().today) return '';
+  const today = localDateKey();
+  const info = todaySummary(state, today);
+
+  // 1. Expiring / expired subtitle
+  let expirySub = t('Όλα φρέσκα');
+  if (info.expiry.expired && info.expiry.soon) {
+    expirySub = info.expiry.expired === 1 ? t('1 έληξε · {soon} σύντομα', { soon: info.expiry.soon }) : t('{expired} έληξαν · {soon} σύντομα', { expired: info.expiry.expired, soon: info.expiry.soon });
+  } else if (info.expiry.expired) {
+    expirySub = info.expiry.expired === 1 ? t('1 προϊόν έχει λήξει') : t('{count} προϊόντα έχουν λήξει', { count: info.expiry.expired });
+  } else if (info.expiry.soon) {
+    expirySub = info.expiry.soon === 1 ? t('1 λήγει στις επόμενες 3 μέρες') : t('{count} λήγουν στις επόμενες 3 μέρες', { count: info.expiry.soon });
+  }
+  const expiryTone = info.expiry.hasExpired ? 'is-danger' : info.expiry.soon ? 'is-warn' : 'is-calm';
+
+  // 2. Bills due / overdue subtitle
+  let billsSub = t('Κανένας άμεσος');
+  if (info.bills.overdue) {
+    billsSub = info.bills.overdue === 1 ? t('1 ληξιπρόθεσμος') : t('{count} ληξιπρόθεσμοι', { count: info.bills.overdue });
+    if (info.bills.totalAmount > 0) billsSub += ` · ${money(info.bills.totalAmount)}`;
+  } else if (info.bills.soon) {
+    billsSub = info.bills.soon === 1 ? t('1 λήγει σύντομα') : t('{count} λήγουν σύντομα', { count: info.bills.soon });
+    if (info.bills.totalAmount > 0) billsSub += ` · ${money(info.bills.totalAmount)}`;
+  }
+  const billsTone = info.bills.hasOverdue ? 'is-danger' : info.bills.soon ? 'is-warn' : 'is-calm';
+
+  // 3. Low pantry / shopping list subtitle
+  let stockSub = t('Όλα γεμάτα');
+  if (info.stock.shoppingCount && info.stock.lowCount) {
+    stockSub = t('{shopping} στη λίστα · {low} χαμηλό', { shopping: info.stock.shoppingCount, low: info.stock.lowCount });
+  } else if (info.stock.shoppingCount) {
+    stockSub = info.stock.shoppingCount === 1 ? t('1 στη λίστα αγορών') : t('{count} στη λίστα αγορών', { count: info.stock.shoppingCount });
+  } else if (info.stock.lowCount) {
+    stockSub = info.stock.lowCount === 1 ? t('1 με χαμηλό απόθεμα') : t('{count} με χαμηλό απόθεμα', { count: info.stock.lowCount });
+  }
+  const stockTone = info.stock.urgent ? 'is-info' : 'is-calm';
+  const stockAttr = info.stock.target === 'inventory'
+    ? 'data-action="home-card" data-card="all"'
+    : 'data-action="home-card" data-card="shopping"';
+
+  // 4. Month spending subtitle
+  let spendSub = t('Αυτόν τον μήνα');
+  if (info.spending.hasPrevious && info.spending.diffPct !== null) {
+    if (info.spending.diffPct === 0) spendSub = t('Ίδια με τον προηγ. μήνα');
+    else {
+      const sign = info.spending.diffPct > 0 ? '+' : '−';
+      spendSub = t('{sign}{pct}% από προηγ. μήνα', { sign, pct: Math.abs(info.spending.diffPct) });
+    }
+  }
+
+  return `<section class="panel today-panel" id="home-today" aria-labelledby="home-today-title">
+    <div class="today-header">
+      <div><h2 id="home-today-title">${escapeHtml(t('Σήμερα'))}</h2><p class="today-date" data-no-i18n>${escapeHtml(dayLabel(today))}</p></div>
+      ${info.allClear ? `<span class="today-all-clear" id="today-all-clear" role="status">✓ ${escapeHtml(t('Όλα εντάξει για σήμερα'))}</span>` : ''}
+    </div>
+    <div class="today-grid">
+      <button class="today-card ${expiryTone}" type="button" data-action="home-card" data-card="expiring" id="today-card-expiry">
+        <span class="today-card-head"><span class="today-card-label">${escapeHtml(t('Λήξεις'))}</span><span class="today-card-arrow" aria-hidden="true">›</span></span>
+        <strong class="today-card-val" data-no-i18n>${info.expiry.count}</strong>
+        <span class="today-card-sub">${escapeHtml(expirySub)}</span>
+      </button>
+      <button class="today-card ${billsTone}" type="button" data-view="bills" id="today-card-bills">
+        <span class="today-card-head"><span class="today-card-label">${escapeHtml(t('Λογαριασμοί'))}</span><span class="today-card-arrow" aria-hidden="true">›</span></span>
+        <strong class="today-card-val" data-no-i18n>${info.bills.count}</strong>
+        <span class="today-card-sub">${escapeHtml(billsSub)}</span>
+      </button>
+      <button class="today-card ${stockTone}" type="button" ${stockAttr} id="today-card-stock">
+        <span class="today-card-head"><span class="today-card-label">${escapeHtml(t('Λίστα & Απόθεμα'))}</span><span class="today-card-arrow" aria-hidden="true">›</span></span>
+        <strong class="today-card-val" data-no-i18n>${info.stock.count}</strong>
+        <span class="today-card-sub">${escapeHtml(stockSub)}</span>
+      </button>
+      <button class="today-card is-spend" type="button" data-view="insights" id="today-card-spending">
+        <span class="today-card-head"><span class="today-card-label">${escapeHtml(t('Έξοδα μήνα'))}</span><span class="today-card-arrow" aria-hidden="true">›</span></span>
+        <strong class="today-card-val" data-no-i18n>${escapeHtml(money(info.spending.currentTotal))}</strong>
+        <span class="today-card-sub">${escapeHtml(spendSub)}</span>
+      </button>
+    </div>
+  </section>`;
 }
 function renderHomePrimary() {
   const ids = homeIds();
@@ -784,9 +866,11 @@ function renderHomeMore() {
     <p class="field-hint home-more-hint"><button class="text-button" type="button" data-view="settings" data-focus="home-card">${escapeHtml(t('Άλλαξε τι φαίνεται στην αρχική'))}</button></p></section>`;
 }
 function renderHomeCard() {
-  const { ids, guide, insights, budget, calendar } = homeState();
+  const { ids, guide, insights, budget, calendar, today } = homeState();
   const chosen = new Set(ids);
   return `<section class="panel settings-card" id="home-card" aria-labelledby="home-card-title"><span class="stat-icon">⌂</span><h2 id="home-card-title">${escapeHtml(t('Αρχική οθόνη'))}</h2><p>${escapeHtml(t('Διάλεξε ποιες λειτουργίες φαίνονται ως μεγάλα κουμπιά στην αρχική. Αλλάζει μόνο τις συντομεύσεις: τίποτα δεν διαγράφεται και όλα μένουν στο μενού και στις «Όλες οι κινήσεις».'))}</p>
+    <label class="home-choice" id="home-choice-today"><input type="checkbox" data-home-today="1"${today ? ' checked' : ''}><span aria-hidden="true">${iconSvg('◷', 18)}</span> <span>${escapeHtml(t('Κάρτα «Σήμερα» στην κορυφή'))}</span></label>
+    <p class="field-hint">${escapeHtml(t('Δείχνει πρώτα ό,τι χρειάζεται προσοχή σήμερα (λήξεις, λογαριασμούς, ελλείψεις και έξοδα μήνα). Κλείσε την για την παλιά αρχική.'))}</p>
     <label class="home-choice" id="home-choice-guide"><input type="checkbox" data-home-guide="1"${guide ? ' checked' : ''}><span aria-hidden="true">${iconSvg('📖', 18)}</span> <span>${escapeHtml(t('Οδηγός χρήσης'))}</span></label>
     <p class="field-hint">${escapeHtml(t('Φαίνεται ως μικρός σύνδεσμος στην κορυφή της αρχικής, όχι ως μεγάλο κουμπί.'))}</p>
     <label class="home-choice" id="home-choice-insights"><input type="checkbox" data-home-insights="1"${insights ? ' checked' : ''}><span aria-hidden="true">${iconSvg('∑', 18)}</span> <span>${escapeHtml(t('Κάρτα «Τι άλλαξε αυτόν τον μήνα»'))}</span></label>
@@ -835,6 +919,7 @@ function renderOverview() {
   const due = billsDue(state.bills || [], today);
   return `<section class="hero-panel home-hero">${helpButton('overview')}<div class="hero-copy"><p class="eyebrow">ΜΙΚΡΕΣ ΣΥΝΗΘΕΙΕΣ, ΠΙΟ ΗΡΕΜΟ ΣΠΙΤΙ</p><h1>Η Σπιτοθήκη σου <br>με μια ματιά</h1><p>${escapeHtml(t('Τι θέλεις να κάνεις τώρα;'))}</p></div><div class="hero-illustration" aria-hidden="true"><span>🫒</span></div></section>
     ${renderHomeGuide()}
+    ${renderHomeToday()}
     ${renderHomePrimary()}
     ${summary.expired ? `<div class="alert-banner" role="status">${t(summary.expired === 1 ? '⚠️ Έχεις {count} προϊόν που έχει λήξει. Έλεγξέ τα πριν τα χρησιμοποιήσεις.' : '⚠️ Έχεις {count} προϊόντα που έχουν λήξει. Έλεγξέ τα πριν τα χρησιμοποιήσεις.', { count: summary.expired })}</div>` : ''}
     ${renderIosInstallHint()}${renderStarterCard()}${renderSigninCard()}${renderProtectCard()}${renderTesterCard()}${renderInviteTip()}
@@ -991,6 +1076,8 @@ function renderSettings() {
     ${renderNotificationCard()}
     <section class="panel settings-card" id="auto-list-card"><span class="stat-icon">🛒</span><h2>${escapeHtml(t('Αυτόματη λίστα αγορών'))}</h2><p>${escapeHtml(t('Ό,τι τελειώνει (ποσότητα 0) ή λήγει στο απόθεμα μπαίνει μόνο του στη λίστα, με την ένδειξη «αυτόματα».'))}</p>
       <label class="check-row big-check"><input type="checkbox" id="auto-list-toggle" ${autoListOn() ? 'checked' : ''}> <span>${escapeHtml(t('Ενεργή'))}</span></label></section>
+    <section class="panel settings-card" id="receipt-stock-card"><span class="stat-icon">🧾</span><h2>${escapeHtml(t('Απόδειξη στην αποθήκη'))}</h2><p>${escapeHtml(t('Μετά την αποθήκευση μιας απόδειξης με είδη, σε ρωτάει αν θέλεις να μπουν στην αποθήκη σου.'))}</p>
+      <label class="check-row big-check"><input type="checkbox" id="receipt-stock-toggle" ${readReceiptStockPrompt() ? 'checked' : ''}> <span>${escapeHtml(t('Ερώτηση μετά από απόδειξη'))}</span></label></section>
     <section class="panel settings-card"><span class="stat-icon blue">↗</span><h2>Αντίγραφο ασφαλείας</h2><p>Αποθήκευσε όλα τα δεδομένα σου (απόθεμα, λίστες, έξοδα) σε ένα αρχείο, ή φέρε τα πίσω από ένα αρχείο. Με κωδικό, το αρχείο κρυπτογραφείται και δεν διαβάζεται χωρίς αυτόν.</p>${lastBackupLine()}${persistLine()}<div class="settings-actions" id="backup-actions"><button class="button button-primary" type="button" data-action="export-backup">⬇ Εξαγωγή αντιγράφου</button><button class="button button-quiet" type="button" data-action="import-backup">⬆ Εισαγωγή αντιγράφου</button></div>${driveSection()}</section>
     <section class="panel settings-card" id="csv-export-card"><span class="stat-icon">📊</span><h2>${escapeHtml(t('Εξαγωγή εξόδων (Excel)'))}</h2><p>${escapeHtml(t('Κατέβασε τα έξοδά σου σε αρχείο που ανοίγει στο Excel ή το δίνεις σε κάποιο AI. Μένει στη συσκευή σου, δεν ανεβαίνει πουθενά.'))}</p><div class="settings-actions"><button class="button button-quiet" type="button" data-action="export-expenses" id="settings-export-csv">${escapeHtml(t('📊 Εξαγωγή εξόδων (Excel)'))}</button></div></section>
     <section class="panel settings-card" id="about"><span class="stat-icon">ℹ️</span><h2>${escapeHtml(t('Σχετικά'))}</h2>
@@ -2422,7 +2509,7 @@ function renderReceiptReview() {
   const photoNote = receiptState.photo ? `<p class="field-hint" id="receipt-photo-note">${escapeHtml(t('Διαβάστηκε από φωτογραφία — έλεγξε ονόματα και ποσά πριν την εισαγωγή.'))}${doubtful ? ` <strong class="doubtful-hint">${escapeHtml(t('{count} γραμμές θέλουν έλεγχο (σημειωμένες).', { count: doubtful }))}</strong>` : ''}${receipt.totalMismatch ? ` ${escapeHtml(t('Το άθροισμα των ειδών ({sum}) διαφέρει από το σύνολο.', { sum: money(receipt.linesTotal) }))}` : ''}</p>` : '';
   return `${head}${dup}${renderRelatedOffer()}${renderTransportReceiptOffer()}${renderTripLink()}${photoNote}<form id="receipt-review-form" novalidate><input type="hidden" name="mode" value="lines">
     <div class="receipt-lines" id="receipt-lines">${rows}</div>
-    <label class="check-row"><input type="checkbox" name="toPantry" ${(receiptState.trip || receiptState.related) && !duplicate ? '' : 'checked'}> <span>Πρόσθεσε στο απόθεμα (ενώνεται με ίδια προϊόντα)</span></label>${receiptState.trip && !duplicate ? `<p class="field-hint">${escapeHtml(t('Τα προϊόντα του καλαθιού έχουν ήδη μπει στο απόθεμα.'))}</p>` : ''}
+    <label class="check-row"><input type="checkbox" name="toPantry"> <span>Πρόσθεσε αμέσως στο απόθεμα (χωρίς ερώτηση)</span></label>${receiptState.trip && !duplicate ? `<p class="field-hint">${escapeHtml(t('Τα προϊόντα του καλαθιού έχουν ήδη μπει στο απόθεμα.'))}</p>` : ''}
     <label class="check-row"><input type="checkbox" name="toSpending" checked> <span>Κατέγραψε τα έξοδα στο Σύνολο εξόδων</span></label>
     ${receiptReviewExpCatFields()}
     ${receiptReviewPaidCashRow()}
@@ -2507,6 +2594,8 @@ function importReceipt(form) {
   let added = 0;
   let merged = 0;
   let spent = 0;
+  const savedLines = [];
+  let toPantry = false;
   const sel = form.elements.expenseCategory;
   const chosenCat = sel ? (sel.value === '__new' ? sel.dataset.prev || '' : sel.value) : '';
   let expenseCategory = '';
@@ -2516,7 +2605,7 @@ function importReceipt(form) {
     state.purchases.push({ id: `pur-${id}`, rowId: '', name: storeName || t('Απόδειξη'), category: 'Άλλο', price: receipt.total, date, ...extra, ...(expenseCategory ? { expenseCategory } : {}), updatedAt: now });
     spent = receipt.total;
   } else {
-    const toPantry = form.elements.toPantry.checked;
+    toPantry = form.elements.toPantry.checked;
     const toSpending = form.elements.toSpending.checked;
     if (toSpending) expenseCategory = chosenCat;
     for (const row of form.querySelectorAll('[data-line]')) {
@@ -2528,6 +2617,7 @@ function importReceipt(form) {
       const unit = field('unit').value;
       const category = field('category').value;
       const price = Math.max(0, Math.round((Number(field('price').value) || 0) * 100) / 100);
+      savedLines.push({ name, quantity, unit, category, price });
       if (toPantry) {
         const existing = state.items.find((item) => normalizeSearch(item.name).trim() === normalizeSearch(name).trim() && normalizeUnit(item.unit) === unit);
         if (existing) { state.items = state.items.map((item) => item === existing ? { ...item, quantity: Math.min(MAX_QUANTITY, Math.round((Number(item.quantity) + quantity) * 1000) / 1000), updatedAt: now } : item); merged += 1; }
@@ -2555,13 +2645,89 @@ function importReceipt(form) {
   const saved = persist();
   skipEntriesSigninPrompt = false;
   if (!saved) return;
+  const linkedTrip = Boolean(receiptState.trip);
   document.querySelector('#receipt-dialog').close();
   renderApp();
-  showToast(t('Απόδειξη: {added} νέα, {merged} ενημερώθηκαν, έξοδα {spent}.', { added, merged, spent: money(Math.round(spent * 100) / 100) }));
+  const stockCandidates = (!toPantry && !linkedTrip && savedLines.length && readReceiptStockPrompt())
+    ? extractStockCandidates(savedLines)
+    : { items: [], skippedCount: 0 };
+  if (toPantry) {
+    showToast(t('Απόδειξη: {added} νέα, {merged} ενημερώθηκαν, έξοδα {spent}.', { added, merged, spent: money(Math.round(spent * 100) / 100) }));
+  } else {
+    showToast(t('Καταχωρήθηκε έξοδο {amount}', { amount: `${money(Math.round((spent || receipt.total) * 100) / 100)}${storeName ? ` · ${storeName}` : ''}` }));
+  }
+  if (stockCandidates.items.length) openReceiptStockPrompt(stockCandidates.items, stockCandidates.skippedCount);
   // v1.9.14: also existing users: ask once after any saved receipt (not just the first).
   setTimeout(offerScanReminder, 1800);
   // v1.9.35: after the 3rd successful scan, a one-time sign-in prompt (after the scan reminder if that is still pending).
   offerSigninPrompt('scans', { delay: 2400 });
+}
+
+
+// v1.9.64: Receipt → pantry stock confirmation (non-blocking, noise-filtered, undoable, remember choice).
+let receiptStockCandidates = [];
+function openReceiptStockPrompt(candidates, skippedCount = 0) {
+  const dlg = document.querySelector('#receipt-stock-dialog');
+  const body = document.querySelector('#receipt-stock-body');
+  if (!dlg || !body || !candidates?.length) return;
+  receiptStockCandidates = candidates;
+  const rows = candidates.map((item, idx) => {
+    const existing = matchPantryItem(state.items, item);
+    const badge = existing
+      ? `<span class="receipt-stock-tag is-existing">${escapeHtml(t('Υπάρχει ήδη'))}</span>`
+      : `<span class="receipt-stock-tag is-new">${escapeHtml(t('Νέο'))}</span>`;
+    return `<div class="receipt-stock-row" data-stock-idx="${idx}">
+      <input class="shopping-check" type="checkbox" name="use" checked aria-label="${escapeHtml(item.name)}">
+      <div class="receipt-stock-info"><strong class="receipt-stock-name" data-no-i18n>${escapeHtml(item.name)}</strong>${badge}</div>
+      <div class="receipt-stock-qty-wrap"><input class="field-input receipt-stock-qty" type="number" name="quantity" min="0.1" step="any" value="${escapeHtml(String(item.quantity))}" aria-label="${escapeHtml(t('Ποσότητα'))}"><span class="receipt-stock-unit" data-no-i18n>${escapeHtml(item.unit)}</span></div>
+    </div>`;
+  }).join('');
+  const skippedNote = skippedCount > 0
+    ? `<p class="field-hint receipt-stock-skipped">${escapeHtml(skippedCount === 1 ? t('Παραλείφθηκε 1 μη-είδος (π.χ. σακούλα ή εγγύηση).') : t('Παραλείφθηκαν {count} μη-είδη (π.χ. σακούλες ή εγγυήσεις).', { count: skippedCount }))}</p>`
+    : '';
+  body.innerHTML = `<p class="field-hint">${escapeHtml(t('Έλεγξε τα είδη που αναγνωρίστηκαν. Ξετίκαρε ό,τι δεν θέλεις ή άλλαξε ποσότητα.'))}</p>${skippedNote}
+    <form id="receipt-stock-form" novalidate>
+      <div class="receipt-stock-list" id="receipt-stock-list">${rows}</div>
+      <label class="check-row receipt-stock-never"><input type="checkbox" name="neverAsk" id="receipt-stock-never"> <span>${escapeHtml(t('Να μην ξαναρωτηθώ'))}</span></label>
+      <div class="dialog-actions">
+        <button class="button button-quiet" type="button" data-action="receipt-stock-skip" id="receipt-stock-no">${escapeHtml(t('Όχι'))}</button>
+        <button class="button button-primary" type="submit" id="receipt-stock-yes">${escapeHtml(t('Ναι'))}</button>
+      </div>
+    </form>`;
+  translateDom(body);
+  if (!dlg.open) dlg.showModal();
+}
+
+function closeReceiptStock(rememberNever = false) {
+  const dlg = document.querySelector('#receipt-stock-dialog');
+  if (rememberNever) setReceiptStockPrompt(false);
+  receiptStockCandidates = [];
+  if (dlg?.open) dlg.close();
+}
+
+function submitReceiptStock(form) {
+  const neverAsk = Boolean(form.elements.neverAsk?.checked);
+  const selected = [];
+  for (const row of form.querySelectorAll('[data-stock-idx]')) {
+    const idx = Number(row.dataset.stockIdx);
+    const base = receiptStockCandidates[idx];
+    if (!base) continue;
+    const use = row.querySelector('[name="use"]');
+    if (!use?.checked) continue;
+    const qty = Number(row.querySelector('[name="quantity"]')?.value);
+    if (!Number.isFinite(qty) || qty <= 0) continue;
+    selected.push({ ...base, quantity: qty });
+  }
+  closeReceiptStock(neverAsk);
+  if (!selected.length) return;
+  const now = new Date().toISOString();
+  const next = applyReceiptToPantry(state.items, selected, now);
+  if (!next.added && !next.merged) return;
+  let msg;
+  if (next.added && next.merged) msg = next.merged === 1 ? t('Μπήκαν στην αποθήκη: {added} νέα, 1 ενημερώθηκε.', { added: next.added }) : t('Μπήκαν στην αποθήκη: {added} νέα, {merged} ενημερώθηκαν.', { added: next.added, merged: next.merged });
+  else if (next.added) msg = next.added === 1 ? t('Μπήκε 1 νέο είδος στην αποθήκη.') : t('Μπήκαν {count} νέα είδη στην αποθήκη.', { count: next.added });
+  else msg = next.merged === 1 ? t('Ενημερώθηκε 1 είδος στην αποθήκη.') : t('Ενημερώθηκαν {count} είδη στην αποθήκη.', { count: next.merged });
+  undoable(msg, () => { state.items = next.items; if (!persist()) return; renderApp(); });
 }
 
 // v1.9.13: after the first scanned receipt, ask once whether to turn on the scan reminder (same path as the Settings checkbox).
@@ -4822,7 +4988,7 @@ function handleAction(button) {
     state.budgets = (state.budgets || []).filter((b) => b.id !== 'month');
     if (persist()) { showToast(t('Ο προϋπολογισμός αφαιρέθηκε.')); renderApp(); }
   }
-  else if (action === 'home-reset') { saveHome([...DEFAULT_HOME], true, true, true, true); const card = document.querySelector('#home-card'); if (card) { card.outerHTML = renderHomeCard(); translateDom(document.querySelector('#home-card')); } document.querySelector('#home-reset')?.focus(); showToast('Η αρχική επανήλθε.'); }
+  else if (action === 'home-reset') { saveHome([...DEFAULT_HOME], true, true, true, true, true); const card = document.querySelector('#home-card'); if (card) { card.outerHTML = renderHomeCard(); translateDom(document.querySelector('#home-card')); } document.querySelector('#home-reset')?.focus(); showToast('Η αρχική επανήλθε.'); }
   else if (action === 'bar-move' || action === 'bar-toggle' || action === 'bar-reset') {
     const ids = barIds();
     saveBar(action === 'bar-reset' ? [...DEFAULT_BAR] : action === 'bar-move' ? moveBar(ids, Number(button.dataset.index), Number(button.dataset.delta)) : toggleBar(ids, button.dataset.id));
@@ -4980,6 +5146,8 @@ function handleAction(button) {
   } else if (action === 'plan-shopping') planToShopping();
   else if (action === 'open-receipt') openReceiptDialog();
   else if (action === 'close-receipt') document.querySelector('#receipt-dialog').close();
+  else if (action === 'close-receipt-stock') closeReceiptStock(false);
+  else if (action === 'receipt-stock-skip') closeReceiptStock(Boolean(document.querySelector('#receipt-stock-never')?.checked));
   else if (action === 'receipt-scan') openScanner({ qr: true, onCode: receiptCode, confident: (v) => Boolean(parseTollBarcode(v)) });
   else if (action === 'receipt-paste-link') pasteReceiptLink();
   else if (action === 'receipt-reset') { receiptState = { step: 'start' }; renderReceipt(); }
@@ -5273,7 +5441,8 @@ document.addEventListener('change', (event) => {
   if (event.target.dataset?.homeGuide) { saveHome(homeIds(), event.target.checked); showToast('Η αρχική ενημερώθηκε.'); return; }
   if (event.target.dataset?.homeInsights) { saveHome(homeIds(), homeState().guide, event.target.checked, homeState().budget); showToast('Η αρχική ενημερώθηκε.'); return; }
   if (event.target.dataset?.homeBudget) { saveHome(homeIds(), homeState().guide, homeState().insights, event.target.checked); showToast('Η αρχική ενημερώθηκε.'); return; }
-  if (event.target.dataset?.homeCalendar) { saveHome(homeIds(), homeState().guide, homeState().insights, homeState().budget, event.target.checked); showToast('Η αρχική ενημερώθηκε.'); return; }
+  if (event.target.dataset?.homeCalendar) { saveHome(homeIds(), homeState().guide, homeState().insights, homeState().budget, event.target.checked, homeState().today); showToast('Η αρχική ενημερώθηκε.'); return; }
+  if (event.target.dataset?.homeToday) { saveHome(homeIds(), homeState().guide, homeState().insights, homeState().budget, homeState().calendar, event.target.checked); showToast('Η αρχική ενημερώθηκε.'); return; }
   if (event.target.id === 'receipt-export-month') {
     const b = periodBoundsForMonth(event.target.value);
     const form = event.target.form;
@@ -5330,6 +5499,7 @@ document.addEventListener('change', (event) => {
     return;
   }
   if (event.target.id === 'auto-list-toggle') { try { localStorage.setItem(AUTO_LIST_KEY, event.target.checked ? '1' : '0'); } catch {} showToast(event.target.checked ? 'Η αυτόματη λίστα ενεργοποιήθηκε.' : 'Η αυτόματη λίστα απενεργοποιήθηκε.'); if (event.target.checked) persist(); return; }
+  if (event.target.id === 'receipt-stock-toggle') { setReceiptStockPrompt(event.target.checked); showToast(event.target.checked ? t('Θα ρωτάει για την αποθήκη μετά από κάθε απόδειξη.') : t('Δεν θα ρωτάει ξανά μετά από απόδειξη.')); return; }
   if (event.target.matches?.('[data-shelf-photo]')) { loadShelfPhoto(event.target.files?.[0]); event.target.value = ''; return; }
   if (event.target.id === 'cart-item-name') { refreshCartPriceChips(); return; }
   if (event.target.matches?.('[data-receipt-photo]')) { loadReceiptPhoto(event.target.files?.[0]); return; }
@@ -5527,6 +5697,7 @@ document.addEventListener('submit', (event) => {
     openReceiptFromText(event.target.elements.link.value);
     return;
   }
+  if (event.target.id === 'receipt-stock-form') { event.preventDefault(); submitReceiptStock(event.target); return; }
   if (event.target.id === 'receipt-manual-form') { event.preventDefault(); if (receiptState.target === 'transport' && receiptState.receipt) { receiptToTransport(); return; } saveManualExpense(event.target); return; }
   if (event.target.id === 'receipt-review-form') {
     event.preventDefault();
@@ -5665,7 +5836,7 @@ takeSharedReceipt();
 maybeOnboard();
 if (!document.querySelector('#onboard-dialog')?.open) maybeWelcome();
 // v1.9.61: once-per-version «Νέα έκδοση» banner for existing users only (new users: version saved silently).
-setTimeout(() => { if (document.querySelector('#welcome-dialog')?.open || document.querySelector('#onboard-dialog')?.open) return; /* never on top of the welcome window; it shows on a later open */ try { showVersionNotice({ version: '1.9.63', existingUser: sourceHasData, lang: getLang() }); } catch { /* never block start-up */ } }, 1200);
+setTimeout(() => { if (document.querySelector('#welcome-dialog')?.open || document.querySelector('#onboard-dialog')?.open) return; /* never on top of the welcome window; it shows on a later open */ try { showVersionNotice({ version: '1.9.64', existingUser: sourceHasData, lang: getLang() }); } catch { /* never block start-up */ } }, 1200);
 
 function runDailyChecks() {
   if (runAutoList().changed) persist();
