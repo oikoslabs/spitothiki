@@ -100,11 +100,11 @@ test('photo v1.9.62: manual-entry prefill after a failed photo', () => {
 
 test('v1.9.62 release: version, cache v180 and the photo-fail wiring', () => {
   const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.match(read('package.json'), /"version": "1\.9\.62"/);
+  assert.match(read('package.json'), /"version": "1\.9\.63"/);
   const html = read('index.html');
-  assert.equal((html.match(/data-no-i18n>1\.9\.62</g) || []).length, 2);
-  assert.match(html, /src\/app\.js\?v=182/);
-  assert.match(read('sw.js'), /CACHE_VERSION = 'v182';/);
+  assert.equal((html.match(/data-no-i18n>1\.9\.63</g) || []).length, 2);
+  assert.match(html, /src\/app\.js\?v=183/);
+  assert.match(read('sw.js'), /CACHE_VERSION = 'v183';/);
   const app = read('src/app.js');
   assert.match(app, /reason: scanFailReason\(error\?\.code\)/);
   assert.match(app, /openManualExpense\(photoFailPrefill\(photoRead, localDateKey\(\)\)\)/);

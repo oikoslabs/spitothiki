@@ -8,13 +8,13 @@ import { versionNotice, versionNoticeText, SEEN_VERSION_KEY } from '../src/versi
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('v1.9.61 release: version and cache v182', () => {
-  assert.match(read('package.json'), /"version": "1\.9\.62"/);
+  assert.match(read('package.json'), /"version": "1\.9\.63"/);
   const html = read('index.html');
-  assert.equal((html.match(/data-no-i18n>1\.9\.62</g) || []).length, 2);
+  assert.equal((html.match(/data-no-i18n>1\.9\.63</g) || []).length, 2);
   const sw = read('sw.js');
-  assert.match(sw, /CACHE_VERSION = 'v182';/);
+  assert.match(sw, /CACHE_VERSION = 'v183';/);
   assert.match(sw, /'\.\/src\/version-notice\.js'/);
-  assert.match(read('src/app.js'), /showVersionNotice\(\{ version: '1\.9\.62'/);
+  assert.match(read('src/app.js'), /showVersionNotice\(\{ version: '1\.9\.63'/);
 });
 
 test('Εγνατία Οδός is always a toll, never a supermarket', () => {
